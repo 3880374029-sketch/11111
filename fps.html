@@ -308,6 +308,7 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        scene.environment = makeEnvTexture();
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.2;
         document.body.prepend(renderer.domElement);
@@ -344,11 +345,7 @@
         grid.material.opacity = 0.3;
         scene.add(grid);
 
-        // ----- 掩体 (柱子) 与碰撞体 -----
-        const pillars = [];
-        const pillarBoxes = [];
-
-// ============================================================
+        // ============================================================
         //  ★ 细节烘焙工具：把成百上千个基础几何合并成极少数网格
         //    → 细节可以随便堆，draw call 反而下降
         // ============================================================
@@ -439,6 +436,13 @@
             return [e.x, e.y, e.z];
         }
 
+        // ----- 掩体 (柱子) 与碰撞体 -----
+        const pillars = [];
+        const pillarBoxes = [];
+
+                // ============================================================
+        //  ★ 掩体模型 v2：带凹槽的石柱（柱础三级 + 12 道沟槽 + 柱头 + 裂纹）
+        // ============================================================
         function addPillar(x, z) {
             const parts = [];
             const stone = M('p_stone', 0x4a4f66, { roughness: 0.78, metalness: 0.16 });
@@ -572,6 +576,10 @@
         gunGroup.position.set(0.35, -0.2, -0.5);
         scene.add(gunGroup);
 
+                // ============================================================
+        //  ★ 枪械 viewmodel v2：滑套/机匣/导轨/弹匣/瞄具/泵动护木…
+        //    细节是原来的 4~5 倍，仍然只占几个 draw call
+        // ============================================================
         function buildGun(weapon) {
             while (gunGroup.children.length) {
                 const child = gunGroup.children[0];
@@ -764,6 +772,10 @@
         const oldPlayerPos = new THREE.Vector3(0, 1.7, 0);
 
         // ----- 敌人 (同之前) -----
+                // ============================================================
+        //  ★ 敌人模型 v2：六眼浮游炮台（装甲板/眼簇/颚/天线/四足/尾刺）
+        //    几何只烘焙一次，每次生成只 clone + 复制材质（保证受击闪光独立）
+        // ============================================================
         let ENEMY_BASE = null;
         function buildEnemyBase() {
             const parts = [];
@@ -1651,8 +1663,5 @@
 
         console.log('✅ FPS 掩体碰撞 + 手机适配版已启动！');
     </script>
-
-<!-- 返回游戏列表（内联样式，独立于本页自身样式） -->
-<a href="index.html" style="position:fixed;right:12px;bottom:12px;z-index:9999;padding:7px 15px;border-radius:30px;background:rgba(12,8,24,0.75);border:1px solid rgba(0,212,255,0.3);color:#7ec8e3;font-size:12px;text-decoration:none;font-family:sans-serif;letter-spacing:0.5px;box-shadow:0 4px 18px rgba(0,0,0,0.4);">← 游戏列表</a>
 </body>
 </html>
