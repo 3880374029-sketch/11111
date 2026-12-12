@@ -69,14 +69,14 @@
     </div>
 
     <div id="joystick-zone"><div id="joystick-thumb"></div></div>
-    <div id="skill-hint">? 技能就绪 [空格]</div>
+    <div id="skill-hint">⚡ 技能就绪 [空格]</div>
     <div id="vehicle-hint">按 F 上车</div>
-    <div id="shoot-hint">??? 左键 / 点击屏幕 射击</div>
-    <button id="help-btn">?? 玩法</button>
+    <div id="shoot-hint">🖱️ 左键 / 点击屏幕 射击</div>
+    <button id="help-btn">📖 玩法</button>
 
     <div id="main-menu" class="modal-overlay">
         <div class="modal-card" style="max-width:700px;">
-            <h2>?? 末日围城</h2>
+            <h2>🧟 末日围城</h2>
             <div id="hero-select" style="display:flex; justify-content:center; flex-wrap:wrap;"></div>
             <div style="margin:12px 0;"><span class="label">难度：</span>
                 <button class="diff-btn" data-diff="0">简单</button>
@@ -87,36 +87,36 @@
                 <button class="mode-btn selected" data-mode="survival">生存</button>
                 <button class="mode-btn" data-mode="rush">狂潮(3分钟)</button>
             </div>
-            <button id="btn-start-game" style="margin-top:10px; font-size:18px; padding:12px 32px;">?? 开始战斗</button>
-            <button id="continue-btn" style="margin-top:10px; font-size:16px; padding:10px 24px;">?? 继续上次冒险</button>
+            <button id="btn-start-game" style="margin-top:10px; font-size:18px; padding:12px 32px;">⚔️ 开始战斗</button>
+            <button id="continue-btn" style="margin-top:10px; font-size:16px; padding:10px 24px;">📂 继续上次冒险</button>
             <div style="margin-top:12px; font-size:13px; opacity:0.7;">按 <kbd>H</kbd> 查看玩法说明</div>
         </div>
     </div>
 
     <div id="upgrade-modal" class="modal-overlay hidden">
-        <div class="modal-card"><h2>?? 力量升华</h2><div class="upgrade-options" id="upgrade-options-container"></div></div>
+        <div class="modal-card"><h2>⬆️ 力量升华</h2><div class="upgrade-options" id="upgrade-options-container"></div></div>
     </div>
 
     <div id="gameover-modal" class="modal-overlay hidden">
         <div class="modal-card" style="background:rgba(20,0,0,0.95);border-color:#e74c3c;">
-            <h2>?? 你倒下了</h2><p>击杀: <span id="go-kills">0</span></p><p>存活: <span id="go-time">00:00</span></p><p>难度: <span id="go-diff">1</span></p>
-            <button id="btn-restart" style="margin-top:16px;">?? 返回主菜单</button>
+            <h2>💀 你倒下了</h2><p>击杀: <span id="go-kills">0</span></p><p>存活: <span id="go-time">00:00</span></p><p>难度: <span id="go-diff">1</span></p>
+            <button id="btn-restart" style="margin-top:16px;">🔄 返回主菜单</button>
         </div>
     </div>
 
     <!-- 玩法说明弹窗 -->
     <div id="help-modal" class="modal-overlay hidden">
         <div class="modal-card" style="max-width: 550px; text-align: left;">
-            <h2 style="text-align:center;">?? 玩法说明</h2>
+            <h2 style="text-align:center;">📖 玩法说明</h2>
             <div class="help-content">
                 <p><kbd>W/A/S/D</kbd> 或 <kbd>方向键</kbd> 移动角色</p>
                 <p><kbd>鼠标左键</kbd> (或点击屏幕) 射击最近敌人</p>
                 <p><kbd>空格</kbd> 释放范围技能 (充能满时)</p>
                 <p><kbd>F</kbd> 靠近载具时上车/下车</p>
-                <p>?? 击杀敌人获得经验，升级可强化能力</p>
-                <p>?? 拾取绿色宝石获得经验，红色宝石恢复生命</p>
-                <p>?? 技能充能条满后可按空格释放AOE伤害</p>
-                <p>?? 不同英雄有不同属性，选择适合你的风格</p>
+                <p>💡 击杀敌人获得经验，升级可强化能力</p>
+                <p>💡 拾取绿色宝石获得经验，红色宝石恢复生命</p>
+                <p>💡 技能充能条满后可按空格释放AOE伤害</p>
+                <p>💡 不同英雄有不同属性，选择适合你的风格</p>
                 <p style="margin-top:8px; color:#aaa; font-size:13px;">提示：移动端使用左下角摇杆，点击屏幕射击</p>
             </div>
             <button id="help-close" style="margin-top:12px; display:block; width:100%;">我知道了</button>
@@ -173,6 +173,7 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            scene.environment = makeEnvTexture();
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 1.2;
             const scene = new THREE.Scene();
@@ -242,8 +243,7 @@
             gridHelper.material.opacity = 0.2;
             mapGroup.add(gridHelper);
 
-            // ---- 树木与废墟 (略，保持简洁) ----
-// ============================================================
+            // ============================================================
             //  ★ 细节烘焙工具：把成百上千个基础几何合并成极少数网格
             //    → 模型细节可以随便堆，draw call 反而比原来少很多
             //    （丧尸池 300 个、树/废墟 70 个都受益）
@@ -350,6 +350,7 @@
                 return tex;
             }
 
+            // ---- 树木与废墟 (略，保持简洁) ----
             function addTree(x, z) {
                 const parts = [];
                 const yBase = getGroundY(x, z);
@@ -541,16 +542,20 @@
 
             // ---------- 英雄定义 ----------
             const heroDefs = [
-                { id:'warrior', name:'战魂', icon:'??', color:0xe74c3c, hp:14, dmg:1.4, spd:5.0, armor:2, atkSpd:0.34, desc:'重甲近战' },
-                { id:'ranger', name:'影刃', icon:'??', color:0x2ecc71, hp:8, dmg:1.1, spd:8.0, armor:0, atkSpd:0.20, desc:'极速射手' },
-                { id:'tech', name:'技师', icon:'??', color:0x3498db, hp:10, dmg:0.95, spd:6.5, armor:0, atkSpd:0.26, desc:'技能充能快' },
-                { id:'assassin', name:'暗影', icon:'???', color:0x9b59b6, hp:9, dmg:1.6, spd:7.0, armor:0, atkSpd:0.24, desc:'高暴击伤害' },
-                { id:'medic', name:'军医', icon:'??', color:0xf1c40f, hp:12, dmg:0.9, spd:5.8, armor:1, atkSpd:0.30, desc:'击杀回血' }
+                { id:'warrior', name:'战魂', icon:'⚔️', color:0xe74c3c, hp:14, dmg:1.4, spd:5.0, armor:2, atkSpd:0.34, desc:'重甲近战' },
+                { id:'ranger', name:'影刃', icon:'🏹', color:0x2ecc71, hp:8, dmg:1.1, spd:8.0, armor:0, atkSpd:0.20, desc:'极速射手' },
+                { id:'tech', name:'技师', icon:'🔧', color:0x3498db, hp:10, dmg:0.95, spd:6.5, armor:0, atkSpd:0.26, desc:'技能充能快' },
+                { id:'assassin', name:'暗影', icon:'🗡️', color:0x9b59b6, hp:9, dmg:1.6, spd:7.0, armor:0, atkSpd:0.24, desc:'高暴击伤害' },
+                { id:'medic', name:'军医', icon:'💉', color:0xf1c40f, hp:12, dmg:0.9, spd:5.8, armor:1, atkSpd:0.30, desc:'击杀回血' }
             ];
             let selectedHero = heroDefs[0], selectedDiff = 1, selectedMode = 'survival';
 
             // ============================================================
             //  ★★★ 超精细英雄模型 (全仿生, 圆润, 高精度) ★★★
+            // ============================================================
+                        // ============================================================
+            //  ★★★ 英雄模型 v2：仿生比例 + 装备分层 + 手指/护甲/配饰齐全
+            //      全部部件烘焙成 ~10 个网格，细节翻倍而开销更低
             // ============================================================
             function createHeroModel(hero) {
                 const col = hero.color;
@@ -819,6 +824,11 @@
             // ============================================================
             //  ★★★ 超精细丧尸模型 (高精度, 生物细节) ★★★
             // ============================================================
+                        // ============================================================
+            //  ★★★ 丧尸模型 v2：4 种造型变体（腐肉 / 露骨 / 残肢 / 血迹）
+            //      四肢用 aim() 真正连到关节上；每种烘焙成 5~6 个网格，
+            //      池内 300 个 clone 共享几何 → 细节翻倍而开销更低
+            // ============================================================
             const ZOMBIE_VARIANTS = [];
             function buildZombieVariant(v) {
                 const parts = [];
@@ -973,6 +983,10 @@
 
             // ============================================================
             //  ★★★ 超精细载具模型 (流线型, 高细节) ★★★
+            // ============================================================
+                        // ============================================================
+            //  ★★★ 载具模型 v2：装甲越野车（装甲板/铆钉/悬挂/排气/灯组/备胎）
+            //      烘焙成 ~8 个网格，细节量约为原来的 3 倍
             // ============================================================
             function createVehicleModel() {
                 const parts = [];
@@ -1452,12 +1466,12 @@
                 player.skillReady=player.skillCharge>=player.skillMax; e.active=false; e.mesh.visible=false; sfxExplosion();
             }
             const upgrades = [
-                {id:'dmg', icon:'???', name:'攻击+15%', apply:()=>player.damage*=1.15},
-                {id:'spd', icon:'??', name:'移速+15%', apply:()=>player.speed*=1.15},
-                {id:'hp', icon:'??', name:'生命上限+2', apply:()=>{player.maxHp+=2; player.hp=player.maxHp;}},
-                {id:'armor', icon:'???', name:'护甲+1', apply:()=>player.armor+=1},
-                {id:'atk', icon:'?', name:'攻速+15%', apply:()=>player.attackInterval=Math.max(0.06,player.attackInterval*0.85)},
-                {id:'size', icon:'??', name:'子弹+20%', apply:()=>player.bulletSize*=1.2}
+                {id:'dmg', icon:'🗡️', name:'攻击+15%', apply:()=>player.damage*=1.15},
+                {id:'spd', icon:'🏃', name:'移速+15%', apply:()=>player.speed*=1.15},
+                {id:'hp', icon:'💉', name:'生命上限+2', apply:()=>{player.maxHp+=2; player.hp=player.maxHp;}},
+                {id:'armor', icon:'🛡️', name:'护甲+1', apply:()=>player.armor+=1},
+                {id:'atk', icon:'⏳', name:'攻速+15%', apply:()=>player.attackInterval=Math.max(0.06,player.attackInterval*0.85)},
+                {id:'size', icon:'🔥', name:'子弹+20%', apply:()=>player.bulletSize*=1.2}
             ];
             function levelUp() { state.phase='paused'; showUpgrade(); sfxLevelUp(); saveGame(); }
             function showUpgrade() {
