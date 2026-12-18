@@ -563,6 +563,21 @@ canvas {
   .mode-card .icon { font-size: 20px; }
   .mode-card .name { font-size: 11px; }
 }
+
+/* ===== 飞机模式：载具选择 ===== */
+.vehicle-row { display:none; margin-top:10px; padding:12px 12px 10px; border-radius:18px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,215,150,0.12); }
+.vehicle-row.show { display:block; }
+.vehicle-row .vr-title { font-size:12px; color:rgba(255,220,190,0.6); letter-spacing:2px; margin-bottom:9px; text-align:center; }
+.vehicle-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.vehicle-card { display:flex; flex-direction:column; align-items:center; gap:5px; padding:10px 8px; border-radius:14px; background:rgba(255,255,255,0.05); border:2px solid transparent; cursor:pointer; transition:0.2s; color:#fff; }
+.vehicle-card:hover { background:rgba(255,255,255,0.10); transform:translateY(-1px); }
+.vehicle-card.active { border-color:#f9d78c; box-shadow:0 0 0 3px rgba(249,215,140,0.15); }
+.vehicle-card img { width:92px; height:92px; object-fit:contain; border-radius:50%; background:rgba(0,0,0,0.25); pointer-events:none; box-shadow:0 0 0 1px rgba(255,215,150,0.15); }
+.vehicle-card .vname { font-size:13px; font-weight:600; color:#f5e9d0; }
+.vehicle-card .vdesc { font-size:10.5px; color:rgba(255,220,190,0.5); text-align:center; line-height:1.45; }
+.wpn-info { font-size:11.5px; color:#f9d78c; letter-spacing:0.5px; white-space:nowrap; }
+@media (max-width: 420px) { .vehicle-card img { width:72px; height:72px; } .vehicle-card .vdesc { font-size:9.5px; } }
+
 </style>
 </head>
 <body>
@@ -574,6 +589,10 @@ canvas {
   <div class="title">✦ 星际幸存者</div>
   <div class="sub">选个模式，开始冒险</div>
   <div class="mode-grid" id="modeGrid"></div>
+  <div class="vehicle-row" id="vehicleRow">
+    <div class="vr-title">✈ 选择你的座驾</div>
+    <div class="vehicle-grid" id="vehicleGrid"></div>
+  </div>
   <div class="diff-row" id="diffRow">
     <button class="diff-btn active" data-diff="0">✦ 简单</button>
     <button class="diff-btn" data-diff="1">✦ 普通</button>
@@ -595,6 +614,7 @@ canvas {
     <span><span class="wave-icon">~</span> <span class="num" id="waveDisplay">0</span></span>
     <span><span class="stage-icon">◈</span> <span class="num" id="stageDisplay">0</span></span>
     <span class="timer" id="timerDisplay"></span>
+    <span class="wpn-info" id="weaponInfo"></span>
     <button class="exit-btn" id="exitBtn">✕ 退出</button>
   </div>
   <div class="hud-right">
@@ -666,6 +686,9 @@ const restartBtn=document.getElementById('restartBtn');
 const backMenuBtn=document.getElementById('backMenuBtn');
 const modePanel=document.getElementById('modePanel');
 const modeGrid=document.getElementById('modeGrid');
+const vehicleRow=document.getElementById('vehicleRow');
+const vehicleGrid=document.getElementById('vehicleGrid');
+const weaponInfo=document.getElementById('weaponInfo');
 const diffRow=document.getElementById('diffRow');
 const startBtn=document.getElementById('startBtn');
 const exitBtn=document.getElementById('exitBtn');
@@ -709,7 +732,7 @@ const player={
 x:W/2,y:H-80,w:30,h:36,speed:4.5,shootCooldown:0,shootInterval:8,invincible:0,
 damage:1,bulletSpeed:8,bulletSize:4,extraBullets:0,shieldHP:0,maxShieldHP:0,
 skillCooldown:0,skillMaxCooldown:500,skillActive:false,skillTimer:0,skillType:'slow',
-rapidFire:false,rapidTimer:0,
+rapidFire:false,rapidTimer:0,weaponTier:0,
 };
 
 let bullets=[], enemyBullets=[], enemies=[], particles=[], floatingTexts=[], powerups=[], stars=[], boss=null, bossActive=false;
@@ -737,6 +760,8 @@ function getGamepad(){
     return gp;
 }
 
+function minModeIsPlane(){ return MODES[modeIndex] && MODES[modeIndex].id==='plane'; }
+
 // ---------- 模式 ----------
 const MODES = [
 { id:'classic', name:'经典生存', icon:'✦', desc:'平衡成长，稳扎稳打' },
@@ -749,12 +774,30 @@ const MODES = [
 { id:'powerup', name:'道具狂欢', icon:'🎁', desc:'道具翻倍，快速成长' },
 { id:'dark', name:'暗影突袭', icon:'☽', desc:'视野受限，步步为营' },
 { id:'chaos', name:'混沌风暴', icon:'🌀', desc:'一切随机，混乱之治' },
+{ id:'plane', name:'飞机', icon:'✈', desc:'零式战斗机 / 九号电摩' },
 ];
 const DIFFICULTIES = [
 { name:'简单', multiplier:0.6 },
 { name:'普通', multiplier:1.0 },
 { name:'困难', multiplier:1.6 },
 ];
+
+// ---------- 飞机模式：可选座驾 ----------
+const VEHICLES = [
+ { id:'zero', name:'日本零式战斗机', img:'assets/plane/zero.png', desc:'一级：日本兵子弹 → 升级：大炸弹 + 双管齐射' },
+ { id:'nine', name:'九号电摩', img:'assets/plane/ninebot.png', desc:'一级：混混 → 升级：台球 → 再升级：台球杆' },
+];
+let vehicleIndex = 0;
+function currentVehicle(){ return VEHICLES[vehicleIndex] || VEHICLES[0]; }
+const SPRITES = {};
+[['zero','assets/plane/zero.png'],['nine','assets/plane/ninebot.png'],['soldier','assets/plane/soldier.png'],['bomb','assets/plane/bomb.png'],['thug','assets/plane/thug.png'],['ball','assets/plane/ball.png'],['cue','assets/plane/cue.png']]
+ .forEach(([k,src])=>{ const im = new Image(); im.src = src; SPRITES[k] = im; });
+function planeWeaponInfo(){
+ const v = currentVehicle();
+ if(v.id==='zero'){ return player.weaponTier>=1 ? '零式 · 大炸弹 · 双管齐射' : '零式 · 日本兵'; }
+ return player.weaponTier>=2 ? '九号电摩 · 台球杆' : (player.weaponTier>=1 ? '九号电摩 · 台球' : '九号电摩 · 混混');
+}
+function planeMaxTier(){ return currentVehicle().id==='zero' ? 1 : 2; }
 
 function getModeConfig(modeIdx, diffIdx){
 const diff=DIFFICULTIES[diffIdx].multiplier;
@@ -771,6 +814,7 @@ case 'bossrush': return { ...base, enemySpawn:0, enemyCount:0, bossOnly:true };
 case 'powerup': return { ...base, enemySpawn:35/diff, enemyCount:5+Math.floor(diff*2), dropRate:0.30 };
 case 'dark': return { ...base, enemySpawn:30/diff, enemyCount:6+Math.floor(diff*2), dark:true };
 case 'chaos': return { ...base, enemySpawn:25/diff, enemyCount:6+Math.floor(diff*2), chaos:true };
+case 'plane': return { ...base, enemySpawn:32/diff, enemyCount:5+Math.floor(diff*2) };
 default: return base;
 }
 }
@@ -846,7 +890,7 @@ darkMode=cfg?.dark||false; chaosMode=cfg?.chaos||false;
 player.x=W/2; player.y=H-80; player.invincible=60; player.shootCooldown=0;
 player.damage=1; player.bulletSpeed=8; player.bulletSize=4; player.extraBullets=0;
 player.shieldHP=0; player.maxShieldHP=0; player.skillCooldown=0; player.skillActive=false; player.skillTimer=0;
-player.skillType='slow'; player.rapidFire=false; player.rapidTimer=0; player.shootInterval=8; player.speed=4.5;
+player.skillType='slow'; player.rapidFire=false; player.rapidTimer=0; player.shootInterval=8; player.speed=4.5; player.weaponTier=0;
 currentCfg=cfg;
 updateUI(); updateExpBar(); upgradePanel.style.display='none'; gameoverPanel.classList.remove('show');
 }
@@ -858,6 +902,7 @@ waveSpan.textContent=wave;
 stageSpan.textContent=stage;
 levelSpan.textContent=level;
 killStat.textContent=kills;
+if(weaponInfo){ weaponInfo.textContent = (minModeIsPlane() && gameState!==STATE.MENU) ? planeWeaponInfo() : ''; }
 if(timerActive){ const sec=Math.ceil(timerCurrent/60); timerDisplay.textContent='⏱ '+sec+'s'; }else{ timerDisplay.textContent=''; }
 }
 function updateExpBar(){ const pct=Math.min(100,(exp/expToNext)*100); expFill.style.width=pct+'%'; }
@@ -876,8 +921,17 @@ const upgradeDefs=[
 ];
 function showUpgradePanel(){
 gameState=STATE.UPGRADING;
-const shuffled=[...upgradeDefs].sort(()=>Math.random()-0.5);
-const choices=shuffled.slice(0,4);
+const pool=[...upgradeDefs];
+let forcedUpgrade=null;
+if(minModeIsPlane() && player.weaponTier < planeMaxTier()){
+  const isZero=currentVehicle().id==='zero';
+  const cur = isZero ? (player.weaponTier===0?'日本兵':'大炸弹') : (player.weaponTier===0?'混混':(player.weaponTier===1?'台球':'台球杆'));
+  const nxt = isZero ? '大炸弹 + 双管齐射' : (player.weaponTier===0?'台球':'台球杆');
+  forcedUpgrade={ id:'planeWeapon', name:'✈ 武器升级', icon:'✈', desc:cur+' → '+nxt, apply:()=>{ player.weaponTier++; emitFloatingText(player.x, player.y-50, '✈ 武器升级：'+planeWeaponInfo(), '#ffd166', 26); } };
+}
+const shuffled=pool.sort(()=>Math.random()-0.5);
+let choices=shuffled.slice(0,4);
+if(forcedUpgrade) choices=[forcedUpgrade, ...shuffled.slice(0,3)];
 upgradeGrid.innerHTML='';
 choices.forEach(def=>{
 const card=document.createElement('div');
@@ -888,6 +942,72 @@ upgradeGrid.appendChild(card);
 });
 upgradePanel.style.display='block';
 }
+
+// ---------- 飞机模式武器 ----------
+function firePlaneWeapon(){
+  const v=currentVehicle();
+  const up=player.y-player.h/2-8;
+  if(v.id==='zero'){
+    if(player.weaponTier>=1){
+      // 升级：大炸弹 + 双管齐射（左右各一枚）
+      for(const s of [-1,1]){
+        bullets.push({ x:player.x+s*16, y:up, w:40, h:40, speed:player.bulletSpeed*0.9, damage:player.damage*2.2, kind:'bomb', aoe:80 });
+      }
+    } else {
+      // 一级：日本兵子弹
+      bullets.push({ x:player.x, y:up, w:24, h:24, speed:player.bulletSpeed, damage:player.damage, kind:'soldier' });
+      for(let i=0;i<player.extraBullets;i++){
+        const off=(i+1)*16;
+        bullets.push({ x:player.x-off, y:up, w:22, h:22, speed:player.bulletSpeed, damage:player.damage*0.8, kind:'soldier' });
+        bullets.push({ x:player.x+off, y:up, w:22, h:22, speed:player.bulletSpeed, damage:player.damage*0.8, kind:'soldier' });
+      }
+    }
+    return;
+  }
+  // 九号电摩：混混 → 台球 → 台球杆
+  const tier=player.weaponTier;
+  if(tier<=0){
+    bullets.push({ x:player.x, y:up, w:26, h:26, speed:player.bulletSpeed, damage:player.damage, kind:'thug' });
+  } else if(tier===1){
+    bullets.push({ x:player.x, y:up, w:26, h:26, speed:player.bulletSpeed*1.05, damage:player.damage*1.5, kind:'ball' });
+  } else {
+    bullets.push({ x:player.x, y:up-10, w:12, h:64, speed:player.bulletSpeed*1.2, damage:player.damage*2.2, kind:'cue', pierce:3 });
+  }
+  for(let i=0;i<player.extraBullets;i++){
+    const off=(i+1)*16;
+    const kind=tier<=0?'thug':(tier===1?'ball':'cue');
+    const w=tier<=0?22:(tier===1?22:10), h=tier<=0?22:(tier===1?22:52);
+    bullets.push({ x:player.x-off, y:up, w:w, h:h, speed:player.bulletSpeed, damage:player.damage*0.8, kind:kind, pierce:tier>=2?2:0 });
+    bullets.push({ x:player.x+off, y:up, w:w, h:h, speed:player.bulletSpeed, damage:player.damage*0.8, kind:kind, pierce:tier>=2?2:0 });
+  }
+}
+
+function killEnemy(e){
+  const idx=enemies.indexOf(e);
+  if(idx>=0) enemies.splice(idx,1);
+  score+=e.score; addExp(e.score); kills++; totalKills++; comboCount++;
+  if(comboCount>maxCombo) maxCombo=comboCount;
+  const bonus=Math.floor(comboCount/5); if(bonus>0) score+=bonus;
+  updateUI(); updateExpBar();
+  emitExplosion(e.x,e.y,e.color,28,5.5); playExplode(0.6+Math.random()*0.4);
+  let txt=`+${e.score}`; if(bonus>0) txt+=` 🔥x${bonus+1}`; if(comboCount>=10) txt+=' COMBO!';
+  emitFloatingText(e.x,e.y-10,txt,'#f9d78c',comboCount>=10?30:22);
+  screenShake=Math.max(screenShake,3);
+  spawnPowerup(e.x,e.y,currentCfg);
+}
+
+function aoeBlast(x,y,radius,dmg){
+  emitExplosion(x,y,'#ffb347',36,7.5); playExplode(0.5); screenShake=Math.max(screenShake,7);
+  const list=enemies.slice();
+  for(const e of list){
+    if(Math.hypot(e.x-x,e.y-y)<=radius+e.w/2){
+      e.hp-=dmg;
+      if(e.hp<=0){ killEnemy(e); } else { emitExplosion(e.x,e.y,'#ffffff',6,2); }
+    }
+  }
+  if(bossActive&&boss&&Math.hypot(boss.x-x,boss.y-y)<=radius+boss.w/2){ boss.hp-=dmg; playHit(); }
+}
+
 function addExp(amount){
 exp += amount;
 expToNext = 250 + level * 120;
@@ -926,7 +1046,7 @@ finalWave.textContent=wave;
 finalStage.textContent=stage;
 finalKills.textContent=kills;
 finalCombo.textContent=maxCombo;
-finalMode.textContent=MODES[modeIndex].name+' ('+DIFFICULTIES[diffIndex].name+')';
+finalMode.textContent=MODES[modeIndex].name+(minModeIsPlane()?' · '+currentVehicle().name:'')+' ('+DIFFICULTIES[diffIndex].name+')';
 gameoverPanel.classList.add('show');
 }
 
@@ -969,6 +1089,18 @@ card.className='mode-card'+(idx===modeIndex?' active':'');
 card.innerHTML=`<span class="icon">${m.icon}</span><div class="name">${m.name}</div><div class="desc">${m.desc}</div>`;
 card.addEventListener('click',()=>{ modeIndex=idx; renderModes(); });
 modeGrid.appendChild(card);
+});
+vehicleRow.classList.toggle('show', MODES[modeIndex].id==='plane');
+if(MODES[modeIndex].id==='plane') renderVehicles();
+}
+function renderVehicles(){
+vehicleGrid.innerHTML='';
+VEHICLES.forEach((v,idx)=>{
+const card=document.createElement('div');
+card.className='vehicle-card'+(idx===vehicleIndex?' active':'');
+card.innerHTML=`<img src="${v.img}" alt="${v.name}"><div class="vname">${v.name}</div><div class="vdesc">${v.desc}</div>`;
+card.addEventListener('click',()=>{ vehicleIndex=idx; renderVehicles(); });
+vehicleGrid.appendChild(card);
 });
 }
 function renderDiff(){
@@ -1072,8 +1204,11 @@ if(player.rapidFire){ player.rapidTimer--; if(player.rapidTimer<=0){ player.rapi
 
 const interval=player.rapidFire?3:player.shootInterval;
 if(player.shootCooldown<=0){
+if(mode==='plane'){ firePlaneWeapon(); }
+else {
 bullets.push({x:player.x,y:player.y-player.h/2-6,w:player.bulletSize,h:player.bulletSize*3,speed:player.bulletSpeed,damage:player.damage});
 for(let i=0;i<player.extraBullets;i++){ const off=(i+1)*12; bullets.push({x:player.x-off,y:player.y-player.h/2-4,w:player.bulletSize*0.8,h:player.bulletSize*2.5,speed:player.bulletSpeed,damage:player.damage*0.8}); bullets.push({x:player.x+off,y:player.y-player.h/2-4,w:player.bulletSize*0.8,h:player.bulletSize*2.5,speed:player.bulletSpeed,damage:player.damage*0.8}); }
+}
 player.shootCooldown=Math.max(3,interval-Math.floor(diff*0.1));
 playShoot();
 } else player.shootCooldown--;
@@ -1141,25 +1276,17 @@ for(let i=bullets.length-1;i>=0;i--){
 const b=bullets[i]; let used=false;
 for(let j=enemies.length-1;j>=0;j--){
 const e=enemies[j];
+if(b.hitSet && b.hitSet.has(e)) continue;
 if(rectCollide(b,e)){
-e.hp-=b.damage; used=true; playHit();
-if(e.hp<=0){
-score+=e.score; addExp(e.score); kills++; totalKills++; comboCount++;
-if(comboCount>maxCombo) maxCombo=comboCount;
-const bonus=Math.floor(comboCount/5); if(bonus>0) score+=bonus;
-updateUI(); updateExpBar();
-emitExplosion(e.x,e.y,e.color,28,5.5); playExplode(0.6+Math.random()*0.4);
-let txt=`+${e.score}`; if(bonus>0) txt+=` 🔥x${bonus+1}`; if(comboCount>=10) txt+=' COMBO!';
-emitFloatingText(e.x,e.y-10,txt,'#f9d78c',comboCount>=10?30:22);
-screenShake=Math.max(screenShake,3);
-spawnPowerup(e.x,e.y,cfg);
-enemies.splice(j,1);
-} else { emitExplosion(e.x,e.y,'#ffffff',8,2); }
-break;
+e.hp-=b.damage; playHit();
+if(e.hp<=0){ killEnemy(e); } else { emitExplosion(e.x,e.y,'#ffffff',8,2); }
+if(b.aoe){ aoeBlast(b.x,b.y,b.aoe,b.damage*0.6); used=true; break; }
+if(b.pierce>0){ b.pierce--; if(!b.hitSet) b.hitSet=new Set(); b.hitSet.add(e); continue; }
+used=true; break;
 }
 }
 if(!used&&bossActive&&boss){
-if(rectCollide(b,boss)){ boss.hp-=b.damage; used=true; playHit(); emitExplosion(b.x,b.y,'#e17055',8,2); }
+if(rectCollide(b,boss)){ boss.hp-=b.damage; used=true; playHit(); emitExplosion(b.x,b.y,'#e17055',8,2); if(b.aoe) aoeBlast(b.x,b.y,b.aoe,b.damage*0.6); }
 }
 if(used) bullets.splice(i,1);
 }
@@ -1215,10 +1342,10 @@ ctx.shadowBlur=0;
 }
 for(const p of powerups){ ctx.shadowColor=p.color+'80'; ctx.shadowBlur=20; ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.radius,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0; ctx.fillStyle='#fff'; ctx.font='18px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(p.symbol,p.x,p.y+1); }
 for(const b of enemyBullets){ ctx.fillStyle='#ff6b6b'; ctx.shadowColor='rgba(255,80,80,0.6)'; ctx.shadowBlur=15; ctx.beginPath(); ctx.arc(b.x,b.y,b.w/2,0,Math.PI*2); ctx.fill(); } ctx.shadowBlur=0;
-for(const b of bullets){ const gB=ctx.createLinearGradient(b.x,b.y-b.h/2,b.x,b.y+b.h/2); gB.addColorStop(0,'rgba(180,240,255,0)'); gB.addColorStop(0.3,'rgba(100,220,255,0.9)'); gB.addColorStop(0.7,'rgba(100,220,255,0.9)'); gB.addColorStop(1,'rgba(180,240,255,0)'); ctx.fillStyle=gB; ctx.shadowColor='rgba(100,220,255,0.5)'; ctx.shadowBlur=14; ctx.fillRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h); } ctx.shadowBlur=0;
+for(const b of bullets){ const im=b.kind?SPRITES[b.kind]:null; if(im&&im.complete&&im.naturalWidth){ ctx.save(); if(b.kind==='bomb'){ ctx.shadowColor='rgba(255,140,60,0.55)'; ctx.shadowBlur=14; } else if(b.kind==='ball'){ ctx.shadowColor='rgba(255,255,255,0.3)'; ctx.shadowBlur=8; } else { ctx.shadowColor='rgba(140,200,255,0.35)'; ctx.shadowBlur=8; } ctx.drawImage(im,b.x-b.w/2,b.y-b.h/2,b.w,b.h); ctx.restore(); } else { const gB=ctx.createLinearGradient(b.x,b.y-b.h/2,b.x,b.y+b.h/2); gB.addColorStop(0,'rgba(180,240,255,0)'); gB.addColorStop(0.3,'rgba(100,220,255,0.9)'); gB.addColorStop(0.7,'rgba(100,220,255,0.9)'); gB.addColorStop(1,'rgba(180,240,255,0)'); ctx.fillStyle=gB; ctx.shadowColor='rgba(100,220,255,0.5)'; ctx.shadowBlur=14; ctx.fillRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h); } } ctx.shadowBlur=0;
 if(bossActive&&boss){ const b=boss; ctx.shadowColor=b.color+'80'; ctx.shadowBlur=40; ctx.fillStyle=b.color; ctx.beginPath(); ctx.arc(b.x,b.y,b.w/2,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(b.x-20,b.y-10,10,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+20,b.y-10,10,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#e74c3c'; ctx.beginPath(); ctx.arc(b.x-22,b.y-6,5,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+18,b.y-6,5,0,Math.PI*2); ctx.fill(); const barW=140,barH=8,barX=b.x-barW/2,barY=b.y-b.h/2-24; ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(barX,barY,barW,barH); const pct=b.hp/b.maxHp; ctx.fillStyle=pct<0.3?'#ff6b6b':'#e17055'; ctx.fillRect(barX,barY,barW*pct,barH); ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.fillText('👑 BOSS',b.x,barY-8); if(pct<0.4){ ctx.fillStyle='rgba(255,50,50,0.15)'; ctx.beginPath(); ctx.arc(b.x,b.y,b.w/2+6,0,Math.PI*2); ctx.fill(); } }
 for(const e of enemies){ ctx.shadowColor=e.color+'60'; ctx.shadowBlur=20; ctx.fillStyle=e.color; ctx.beginPath(); ctx.arc(e.x,e.y,e.w/2,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0; if(e.isElite){ ctx.strokeStyle='#ffeaa7'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(e.x,e.y,e.w/2+4,0,Math.PI*2); ctx.stroke(); } ctx.fillStyle='rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(e.x-e.w*0.15,e.y-e.h*0.15,e.w*0.25,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(e.x-e.w*0.25,e.y-e.h*0.1,e.w*0.12,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+e.w*0.25,e.y-e.h*0.1,e.w*0.12,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(e.x-e.w*0.2,e.y-e.h*0.05,e.w*0.06,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+e.w*0.3,e.y-e.h*0.05,e.w*0.06,0,Math.PI*2); ctx.fill(); if(e.maxHp>1){ const bw=e.w*0.7,bh=4,by=e.y-e.h/2-8; ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(e.x-bw/2,by,bw,bh); ctx.fillStyle='#4ecdc4'; ctx.fillRect(e.x-bw/2,by,bw*(e.hp/e.maxHp),bh); } if(e.type==='shooter'||e.isElite){ ctx.fillStyle='rgba(255,255,255,0.2)'; ctx.font='11px Arial'; ctx.textAlign='center'; ctx.fillText('✦',e.x,e.y+e.h/2+14); } } ctx.shadowBlur=0;
-if(gameState===STATE.PLAYING||gameState===STATE.GAMEOVER){ const p=player; const show=player.invincible<=0||Math.floor(player.invincible/4)%2===0; if(show){ ctx.save(); ctx.translate(p.x,p.y); const flick=Math.sin(frame*0.3)*0.3+0.7; const gE=ctx.createRadialGradient(0,p.h/2+4,2,0,p.h/2+12,20*flick); gE.addColorStop(0,`rgba(100,200,255,${0.9*flick})`); gE.addColorStop(0.3,`rgba(50,150,255,${0.6*flick})`); gE.addColorStop(1,'rgba(50,100,255,0)'); ctx.fillStyle=gE; ctx.beginPath(); ctx.ellipse(0,p.h/2+6,12*flick,18*flick,0,0,Math.PI*2); ctx.fill(); ctx.shadowColor='rgba(80,200,255,0.5)'; ctx.shadowBlur=30; ctx.fillStyle='#d4c4f0'; ctx.beginPath(); ctx.moveTo(0,-p.h/2); ctx.lineTo(-p.w/2,p.h/2); ctx.lineTo(-p.w/4,p.h/2-6); ctx.lineTo(0,p.h/2-2); ctx.lineTo(p.w/4,p.h/2-6); ctx.lineTo(p.w/2,p.h/2); ctx.closePath(); ctx.fill(); ctx.shadowBlur=10; ctx.fillStyle='rgba(220,210,255,0.3)'; ctx.beginPath(); ctx.ellipse(0,-p.h*0.1,p.w*0.2,p.h*0.2,0,0,Math.PI*2); ctx.fill(); if(player.shieldHP>0){ ctx.shadowBlur=30; ctx.strokeStyle='rgba(0,210,211,0.6)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,p.w*0.8,0,Math.PI*2); ctx.stroke(); ctx.strokeStyle='rgba(0,210,211,0.15)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(0,0,p.w*0.9,0,Math.PI*2); ctx.stroke(); ctx.fillStyle='#00d2d3'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.fillText('◈'+player.shieldHP,0,p.h/2+28); } ctx.shadowBlur=0; ctx.restore(); if(player.invincible>0){ ctx.strokeStyle=`rgba(100,220,255,${0.15+0.1*Math.sin(frame*0.2)})`; ctx.lineWidth=2; ctx.setLineDash([6,8]); ctx.beginPath(); ctx.arc(p.x,p.y,p.w*0.8,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]); } } }
+if(gameState===STATE.PLAYING||gameState===STATE.GAMEOVER){ const p=player; const show=player.invincible<=0||Math.floor(player.invincible/4)%2===0; if(show){ ctx.save(); ctx.translate(p.x,p.y); const flick=Math.sin(frame*0.3)*0.3+0.7; const gE=ctx.createRadialGradient(0,p.h/2+4,2,0,p.h/2+12,20*flick); gE.addColorStop(0,`rgba(100,200,255,${0.9*flick})`); gE.addColorStop(0.3,`rgba(50,150,255,${0.6*flick})`); gE.addColorStop(1,'rgba(50,100,255,0)'); ctx.fillStyle=gE; ctx.beginPath(); ctx.ellipse(0,p.h/2+6,12*flick,18*flick,0,0,Math.PI*2); ctx.fill(); if(minModeIsPlane() && SPRITES[currentVehicle().id] && SPRITES[currentVehicle().id].complete && SPRITES[currentVehicle().id].naturalWidth){ const pv=currentVehicle(); const img=SPRITES[pv.id]; const sz=pv.id==='zero'?64:62; ctx.save(); ctx.shadowColor='rgba(80,200,255,0.45)'; ctx.shadowBlur=22; ctx.drawImage(img,-sz/2,-sz/2,sz,sz); ctx.restore(); } else { ctx.shadowColor='rgba(80,200,255,0.5)'; ctx.shadowBlur=30; ctx.fillStyle='#d4c4f0'; ctx.beginPath(); ctx.moveTo(0,-p.h/2); ctx.lineTo(-p.w/2,p.h/2); ctx.lineTo(-p.w/4,p.h/2-6); ctx.lineTo(0,p.h/2-2); ctx.lineTo(p.w/4,p.h/2-6); ctx.lineTo(p.w/2,p.h/2); ctx.closePath(); ctx.fill(); ctx.shadowBlur=10; ctx.fillStyle='rgba(220,210,255,0.3)'; ctx.beginPath(); ctx.ellipse(0,-p.h*0.1,p.w*0.2,p.h*0.2,0,0,Math.PI*2); ctx.fill(); } if(player.shieldHP>0){ ctx.shadowBlur=30; ctx.strokeStyle='rgba(0,210,211,0.6)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,p.w*0.8,0,Math.PI*2); ctx.stroke(); ctx.strokeStyle='rgba(0,210,211,0.15)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(0,0,p.w*0.9,0,Math.PI*2); ctx.stroke(); ctx.fillStyle='#00d2d3'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.fillText('◈'+player.shieldHP,0,p.h/2+28); } ctx.shadowBlur=0; ctx.restore(); if(player.invincible>0){ ctx.strokeStyle=`rgba(100,220,255,${0.15+0.1*Math.sin(frame*0.2)})`; ctx.lineWidth=2; ctx.setLineDash([6,8]); ctx.beginPath(); ctx.arc(p.x,p.y,p.w*0.8,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]); } } }
 for(const ft of floatingTexts){ ctx.globalAlpha=ft.life; ctx.fillStyle=ft.color; ctx.font=`bold ${ft.size}px 'Segoe UI',sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.shadowColor='rgba(0,0,0,0.8)'; ctx.shadowBlur=12; ctx.fillText(ft.text,ft.x,ft.y); } ctx.shadowBlur=0; ctx.globalAlpha=1;
 if(gameState===STATE.GAMEOVER){
 ctx.fillStyle=`rgba(0,0,0,${0.55+0.1*Math.sin(frame*0.02)})`; ctx.fillRect(0,0,W,H);
