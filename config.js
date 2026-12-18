@@ -11,8 +11,8 @@
 //  如果担心滥用，可在 Supabase 控制台给 anon key 配置域名白名单。
 // ============================================================
 
-window.SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
-window.SUPABASE_ANON_KEY = "YOUR-ANON-KEY";
+window.SUPABASE_URL = "https://zkkqdeqylpkkjdajzsms.supabase.co";
+window.SUPABASE_ANON_KEY = "sb_publishable_Ev7jUpBHaXoPCxeEzGcSpw_vk6Jfx42";
 
 // 未配置时置为 true，前端自动降级为「本地模式」（不联网，成绩只存 localStorage）
 window.SUPABASE_ENABLED =
