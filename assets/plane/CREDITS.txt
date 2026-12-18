@@ -1,18 +1,10 @@
-素材来源（均从公开素材站点下载，缩略处理后仅作游戏内小图使用）
-
-- zero.png    零式战斗机  Wikimedia Commons  File:Mitsubishi A6M Zero X-133 starboard side 2.JPG
-              https://commons.wikimedia.org/wiki/File:Mitsubishi_A6M_Zero_X-133_starboard_side_2.JPG
-- ninebot.png 九号电摩    Wikimedia Commons  File:Bird Ninebot ES4.jpg
-              https://commons.wikimedia.org/wiki/File:Bird_Ninebot_ES4.jpg
-- soldier.png 日本兵      Wikimedia Commons  File:Kazuo Tsunoda 1945.jpg
-              https://commons.wikimedia.org/wiki/File:Kazuo_Tsunoda_1945.jpg
-- bomb.png    大炸弹      Wikimedia Commons  File:Mk-82 Bomb.jpg
-              https://commons.wikimedia.org/wiki/File:Mk-82_Bomb.jpg
-- ball.png    台球(黑8)   Wikimedia Commons  File:8 ball icon.svg
-              https://commons.wikimedia.org/wiki/File:8_ball_icon.svg
-- thug.png    混混        Openclipart  Gangster (254166)
-              https://openclipart.org/detail/254166/gangster
-- cue.png     台球杆      Openclipart  Pool cue (282089)
-              https://openclipart.org/detail/282089/pool-cue
-
-具体授权条款以各素材原页面标注为准。
+素材说明
+本目录图片由项目所有者提供（聊天中直接发送的原图），按要求裁切/去背后作为游戏内 sprite 使用：
+- zero.png    零式战斗机（俯视图）   项目所有者提供
+- ninebot.png 九号电摩               项目所有者提供
+- soldier.png 日本兵头像             项目所有者提供
+- bomb.png    大炸弹                 项目所有者提供
+- thug.png    混混                   项目所有者提供
+- ball.png    台球                   项目所有者提供
+- cue.png     台球杆                 项目所有者提供
+- final.png   30 级终极子弹          项目所有者提供

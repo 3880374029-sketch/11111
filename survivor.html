@@ -572,11 +572,11 @@ canvas {
 .vehicle-card { display:flex; flex-direction:column; align-items:center; gap:5px; padding:10px 8px; border-radius:14px; background:rgba(255,255,255,0.05); border:2px solid transparent; cursor:pointer; transition:0.2s; color:#fff; }
 .vehicle-card:hover { background:rgba(255,255,255,0.10); transform:translateY(-1px); }
 .vehicle-card.active { border-color:#f9d78c; box-shadow:0 0 0 3px rgba(249,215,140,0.15); }
-.vehicle-card img { width:92px; height:92px; object-fit:contain; border-radius:50%; background:rgba(0,0,0,0.25); pointer-events:none; box-shadow:0 0 0 1px rgba(255,215,150,0.15); }
+.vehicle-card img { width:120px; height:120px; object-fit:contain; border-radius:50%; background:rgba(0,0,0,0.25); pointer-events:none; box-shadow:0 0 0 1px rgba(255,215,150,0.15); }
 .vehicle-card .vname { font-size:13px; font-weight:600; color:#f5e9d0; }
 .vehicle-card .vdesc { font-size:10.5px; color:rgba(255,220,190,0.5); text-align:center; line-height:1.45; }
 .wpn-info { font-size:11.5px; color:#f9d78c; letter-spacing:0.5px; white-space:nowrap; }
-@media (max-width: 420px) { .vehicle-card img { width:72px; height:72px; } .vehicle-card .vdesc { font-size:9.5px; } }
+@media (max-width: 420px) { .vehicle-card img { width:96px; height:96px; } .vehicle-card .vdesc { font-size:9.5px; } }
 
 </style>
 </head>
@@ -760,7 +760,7 @@ function getGamepad(){
     return gp;
 }
 
-function minModeIsPlane(){ return MODES[modeIndex] && MODES[modeIndex].id==='plane'; }
+function minModeIsPlane(){ return MODES[modeIndex] && (MODES[modeIndex].id==='plane' || MODES[modeIndex].id==='planeBoss'); }
 
 // ---------- 模式 ----------
 const MODES = [
@@ -774,7 +774,8 @@ const MODES = [
 { id:'powerup', name:'道具狂欢', icon:'🎁', desc:'道具翻倍，快速成长' },
 { id:'dark', name:'暗影突袭', icon:'☽', desc:'视野受限，步步为营' },
 { id:'chaos', name:'混沌风暴', icon:'🌀', desc:'一切随机，混乱之治' },
-{ id:'plane', name:'飞机', icon:'✈', desc:'零式战斗机 / 九号电摩' },
+{ id:'plane', name:'飞机经典', icon:'✈', desc:'经典生存 · 零式战斗机 / 九号电摩' },
+{ id:'planeBoss', name:'飞机Boss', icon:'👑', desc:'Boss 连战 · 零式战斗机 / 九号电摩' },
 ];
 const DIFFICULTIES = [
 { name:'简单', multiplier:0.6 },
@@ -790,10 +791,11 @@ const VEHICLES = [
 let vehicleIndex = 0;
 function currentVehicle(){ return VEHICLES[vehicleIndex] || VEHICLES[0]; }
 const SPRITES = {};
-[['zero','assets/plane/zero.png'],['nine','assets/plane/ninebot.png'],['soldier','assets/plane/soldier.png'],['bomb','assets/plane/bomb.png'],['thug','assets/plane/thug.png'],['ball','assets/plane/ball.png'],['cue','assets/plane/cue.png']]
+[['zero','assets/plane/zero.png'],['nine','assets/plane/ninebot.png'],['soldier','assets/plane/soldier.png'],['bomb','assets/plane/bomb.png'],['thug','assets/plane/thug.png'],['ball','assets/plane/ball.png'],['cue','assets/plane/cue.png'],['final','assets/plane/final.png']]
  .forEach(([k,src])=>{ const im = new Image(); im.src = src; SPRITES[k] = im; });
 function planeWeaponInfo(){
  const v = currentVehicle();
+ if(level>=30){ return v.id==='zero' ? '零式 · 终极弹' : '九号电摩 · 终极弹'; }
  if(v.id==='zero'){ return player.weaponTier>=1 ? '零式 · 大炸弹 · 双管齐射' : '零式 · 日本兵'; }
  return player.weaponTier>=2 ? '九号电摩 · 台球杆' : (player.weaponTier>=1 ? '九号电摩 · 台球' : '九号电摩 · 混混');
 }
@@ -815,6 +817,7 @@ case 'powerup': return { ...base, enemySpawn:35/diff, enemyCount:5+Math.floor(di
 case 'dark': return { ...base, enemySpawn:30/diff, enemyCount:6+Math.floor(diff*2), dark:true };
 case 'chaos': return { ...base, enemySpawn:25/diff, enemyCount:6+Math.floor(diff*2), chaos:true };
 case 'plane': return { ...base, enemySpawn:32/diff, enemyCount:5+Math.floor(diff*2) };
+case 'planeBoss': return { ...base, enemySpawn:0, enemyCount:0, bossOnly:true };
 default: return base;
 }
 }
@@ -947,38 +950,43 @@ upgradePanel.style.display='block';
 function firePlaneWeapon(){
   const v=currentVehicle();
   const up=player.y-player.h/2-8;
+  const start=bullets.length;
   if(v.id==='zero'){
     if(player.weaponTier>=1){
       // 升级：大炸弹 + 双管齐射（左右各一枚）
       for(const s of [-1,1]){
-        bullets.push({ x:player.x+s*16, y:up, w:40, h:40, speed:player.bulletSpeed*0.9, damage:player.damage*2.2, kind:'bomb', aoe:80 });
+        bullets.push({ x:player.x+s*22, y:up, w:64, h:64, speed:player.bulletSpeed*0.9, damage:player.damage*2.2, kind:'bomb', aoe:80 });
       }
     } else {
       // 一级：日本兵子弹
-      bullets.push({ x:player.x, y:up, w:24, h:24, speed:player.bulletSpeed, damage:player.damage, kind:'soldier' });
+      bullets.push({ x:player.x, y:up, w:36, h:36, speed:player.bulletSpeed, damage:player.damage, kind:'soldier' });
       for(let i=0;i<player.extraBullets;i++){
-        const off=(i+1)*16;
-        bullets.push({ x:player.x-off, y:up, w:22, h:22, speed:player.bulletSpeed, damage:player.damage*0.8, kind:'soldier' });
-        bullets.push({ x:player.x+off, y:up, w:22, h:22, speed:player.bulletSpeed, damage:player.damage*0.8, kind:'soldier' });
+        const off=(i+1)*24;
+        bullets.push({ x:player.x-off, y:up, w:32, h:32, speed:player.bulletSpeed, damage:player.damage*0.8, kind:'soldier' });
+        bullets.push({ x:player.x+off, y:up, w:32, h:32, speed:player.bulletSpeed, damage:player.damage*0.8, kind:'soldier' });
       }
     }
-    return;
-  }
-  // 九号电摩：混混 → 台球 → 台球杆
-  const tier=player.weaponTier;
-  if(tier<=0){
-    bullets.push({ x:player.x, y:up, w:26, h:26, speed:player.bulletSpeed, damage:player.damage, kind:'thug' });
-  } else if(tier===1){
-    bullets.push({ x:player.x, y:up, w:26, h:26, speed:player.bulletSpeed*1.05, damage:player.damage*1.5, kind:'ball' });
   } else {
-    bullets.push({ x:player.x, y:up-10, w:12, h:64, speed:player.bulletSpeed*1.2, damage:player.damage*2.2, kind:'cue', pierce:3 });
+    // 九号电摩：混混 → 台球 → 台球杆
+    const tier=player.weaponTier;
+    if(tier<=0){
+      bullets.push({ x:player.x, y:up, w:40, h:40, speed:player.bulletSpeed, damage:player.damage, kind:'thug' });
+    } else if(tier===1){
+      bullets.push({ x:player.x, y:up, w:40, h:40, speed:player.bulletSpeed*1.05, damage:player.damage*1.5, kind:'ball' });
+    } else {
+      bullets.push({ x:player.x, y:up-16, w:16, h:96, speed:player.bulletSpeed*1.2, damage:player.damage*2.2, kind:'cue', pierce:3 });
+    }
+    for(let i=0;i<player.extraBullets;i++){
+      const off=(i+1)*24;
+      const kind=tier<=0?'thug':(tier===1?'ball':'cue');
+      const w=tier<=0?34:(tier===1?34:12), h=tier<=0?34:(tier===1?34:80);
+      bullets.push({ x:player.x-off, y:up, w:w, h:h, speed:player.bulletSpeed, damage:player.damage*0.8, kind:kind, pierce:tier>=2?2:0 });
+      bullets.push({ x:player.x+off, y:up, w:w, h:h, speed:player.bulletSpeed, damage:player.damage*0.8, kind:kind, pierce:tier>=2?2:0 });
+    }
   }
-  for(let i=0;i<player.extraBullets;i++){
-    const off=(i+1)*16;
-    const kind=tier<=0?'thug':(tier===1?'ball':'cue');
-    const w=tier<=0?22:(tier===1?22:10), h=tier<=0?22:(tier===1?22:52);
-    bullets.push({ x:player.x-off, y:up, w:w, h:h, speed:player.bulletSpeed, damage:player.damage*0.8, kind:kind, pierce:tier>=2?2:0 });
-    bullets.push({ x:player.x+off, y:up, w:w, h:h, speed:player.bulletSpeed, damage:player.damage*0.8, kind:kind, pierce:tier>=2?2:0 });
+  // 30 级：子弹全部变成最后一张图
+  if(level>=30){
+    for(let i=start;i<bullets.length;i++){ const b=bullets[i]; b.kind='final'; b.w=56; b.h=84; }
   }
 }
 
@@ -1090,8 +1098,8 @@ card.innerHTML=`<span class="icon">${m.icon}</span><div class="name">${m.name}</
 card.addEventListener('click',()=>{ modeIndex=idx; renderModes(); });
 modeGrid.appendChild(card);
 });
-vehicleRow.classList.toggle('show', MODES[modeIndex].id==='plane');
-if(MODES[modeIndex].id==='plane') renderVehicles();
+vehicleRow.classList.toggle('show', minModeIsPlane());
+if(minModeIsPlane()) renderVehicles();
 }
 function renderVehicles(){
 vehicleGrid.innerHTML='';
@@ -1159,9 +1167,9 @@ const stageBonus=Math.floor(stage*0.8);
 const baseDiff=1+stageBonus*0.2;
 difficulty=baseDiff*diff;
 
-if(enemies.length===0&&!bossActive&&!(mode==='bossrush'&&bossActive)){
+if(enemies.length===0&&!bossActive){
 wave++;
-if(mode==='bossrush'){ spawnBoss(cfg); } else {
+if(mode==='bossrush'||mode==='planeBoss'){ spawnBoss(cfg); } else {
 const count=Math.min(15, Math.floor(cfg.enemyCount+wave*0.6));
 for(let i=0;i<count;i++){ setTimeout(()=>{ if(gameState===STATE.PLAYING) spawnEnemy(false,cfg); }, i*80); }
 if(wave%3===0&&wave>0){ setTimeout(()=>{ if(gameState===STATE.PLAYING) spawnEnemy(true,cfg); }, 200); }
@@ -1204,7 +1212,7 @@ if(player.rapidFire){ player.rapidTimer--; if(player.rapidTimer<=0){ player.rapi
 
 const interval=player.rapidFire?3:player.shootInterval;
 if(player.shootCooldown<=0){
-if(mode==='plane'){ firePlaneWeapon(); }
+if(minModeIsPlane()){ firePlaneWeapon(); }
 else {
 bullets.push({x:player.x,y:player.y-player.h/2-6,w:player.bulletSize,h:player.bulletSize*3,speed:player.bulletSpeed,damage:player.damage});
 for(let i=0;i<player.extraBullets;i++){ const off=(i+1)*12; bullets.push({x:player.x-off,y:player.y-player.h/2-4,w:player.bulletSize*0.8,h:player.bulletSize*2.5,speed:player.bulletSpeed,damage:player.damage*0.8}); bullets.push({x:player.x+off,y:player.y-player.h/2-4,w:player.bulletSize*0.8,h:player.bulletSize*2.5,speed:player.bulletSpeed,damage:player.damage*0.8}); }
@@ -1219,7 +1227,7 @@ for(let i=enemyBullets.length-1;i>=0;i--){ const b=enemyBullets[i]; b.x+=(b.vx||
 
 const spawnRate=Math.max(6, cfg.enemySpawn - wave*0.2 - stage*0.5);
 const enemyLimit=Math.min(40, cfg.enemyCount + wave*1.2 + stage*2);
-if(mode!=='bossrush'&&!bossActive&&enemies.length<enemyLimit){
+if(mode!=='bossrush'&&mode!=='planeBoss'&&!bossActive&&enemies.length<enemyLimit){
 if(frame%Math.floor(spawnRate)===0&&Math.random()<0.4+(wave*0.01)){ spawnEnemy(false,cfg); }
 }
 for(let i=enemies.length-1;i>=0;i--){
@@ -1345,7 +1353,7 @@ for(const b of enemyBullets){ ctx.fillStyle='#ff6b6b'; ctx.shadowColor='rgba(255
 for(const b of bullets){ const im=b.kind?SPRITES[b.kind]:null; if(im&&im.complete&&im.naturalWidth){ ctx.save(); if(b.kind==='bomb'){ ctx.shadowColor='rgba(255,140,60,0.55)'; ctx.shadowBlur=14; } else if(b.kind==='ball'){ ctx.shadowColor='rgba(255,255,255,0.3)'; ctx.shadowBlur=8; } else { ctx.shadowColor='rgba(140,200,255,0.35)'; ctx.shadowBlur=8; } ctx.drawImage(im,b.x-b.w/2,b.y-b.h/2,b.w,b.h); ctx.restore(); } else { const gB=ctx.createLinearGradient(b.x,b.y-b.h/2,b.x,b.y+b.h/2); gB.addColorStop(0,'rgba(180,240,255,0)'); gB.addColorStop(0.3,'rgba(100,220,255,0.9)'); gB.addColorStop(0.7,'rgba(100,220,255,0.9)'); gB.addColorStop(1,'rgba(180,240,255,0)'); ctx.fillStyle=gB; ctx.shadowColor='rgba(100,220,255,0.5)'; ctx.shadowBlur=14; ctx.fillRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h); } } ctx.shadowBlur=0;
 if(bossActive&&boss){ const b=boss; ctx.shadowColor=b.color+'80'; ctx.shadowBlur=40; ctx.fillStyle=b.color; ctx.beginPath(); ctx.arc(b.x,b.y,b.w/2,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(b.x-20,b.y-10,10,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+20,b.y-10,10,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#e74c3c'; ctx.beginPath(); ctx.arc(b.x-22,b.y-6,5,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+18,b.y-6,5,0,Math.PI*2); ctx.fill(); const barW=140,barH=8,barX=b.x-barW/2,barY=b.y-b.h/2-24; ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(barX,barY,barW,barH); const pct=b.hp/b.maxHp; ctx.fillStyle=pct<0.3?'#ff6b6b':'#e17055'; ctx.fillRect(barX,barY,barW*pct,barH); ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.fillText('👑 BOSS',b.x,barY-8); if(pct<0.4){ ctx.fillStyle='rgba(255,50,50,0.15)'; ctx.beginPath(); ctx.arc(b.x,b.y,b.w/2+6,0,Math.PI*2); ctx.fill(); } }
 for(const e of enemies){ ctx.shadowColor=e.color+'60'; ctx.shadowBlur=20; ctx.fillStyle=e.color; ctx.beginPath(); ctx.arc(e.x,e.y,e.w/2,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0; if(e.isElite){ ctx.strokeStyle='#ffeaa7'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(e.x,e.y,e.w/2+4,0,Math.PI*2); ctx.stroke(); } ctx.fillStyle='rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(e.x-e.w*0.15,e.y-e.h*0.15,e.w*0.25,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(e.x-e.w*0.25,e.y-e.h*0.1,e.w*0.12,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+e.w*0.25,e.y-e.h*0.1,e.w*0.12,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(e.x-e.w*0.2,e.y-e.h*0.05,e.w*0.06,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(e.x+e.w*0.3,e.y-e.h*0.05,e.w*0.06,0,Math.PI*2); ctx.fill(); if(e.maxHp>1){ const bw=e.w*0.7,bh=4,by=e.y-e.h/2-8; ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(e.x-bw/2,by,bw,bh); ctx.fillStyle='#4ecdc4'; ctx.fillRect(e.x-bw/2,by,bw*(e.hp/e.maxHp),bh); } if(e.type==='shooter'||e.isElite){ ctx.fillStyle='rgba(255,255,255,0.2)'; ctx.font='11px Arial'; ctx.textAlign='center'; ctx.fillText('✦',e.x,e.y+e.h/2+14); } } ctx.shadowBlur=0;
-if(gameState===STATE.PLAYING||gameState===STATE.GAMEOVER){ const p=player; const show=player.invincible<=0||Math.floor(player.invincible/4)%2===0; if(show){ ctx.save(); ctx.translate(p.x,p.y); const flick=Math.sin(frame*0.3)*0.3+0.7; const gE=ctx.createRadialGradient(0,p.h/2+4,2,0,p.h/2+12,20*flick); gE.addColorStop(0,`rgba(100,200,255,${0.9*flick})`); gE.addColorStop(0.3,`rgba(50,150,255,${0.6*flick})`); gE.addColorStop(1,'rgba(50,100,255,0)'); ctx.fillStyle=gE; ctx.beginPath(); ctx.ellipse(0,p.h/2+6,12*flick,18*flick,0,0,Math.PI*2); ctx.fill(); if(minModeIsPlane() && SPRITES[currentVehicle().id] && SPRITES[currentVehicle().id].complete && SPRITES[currentVehicle().id].naturalWidth){ const pv=currentVehicle(); const img=SPRITES[pv.id]; const sz=pv.id==='zero'?64:62; ctx.save(); ctx.shadowColor='rgba(80,200,255,0.45)'; ctx.shadowBlur=22; ctx.drawImage(img,-sz/2,-sz/2,sz,sz); ctx.restore(); } else { ctx.shadowColor='rgba(80,200,255,0.5)'; ctx.shadowBlur=30; ctx.fillStyle='#d4c4f0'; ctx.beginPath(); ctx.moveTo(0,-p.h/2); ctx.lineTo(-p.w/2,p.h/2); ctx.lineTo(-p.w/4,p.h/2-6); ctx.lineTo(0,p.h/2-2); ctx.lineTo(p.w/4,p.h/2-6); ctx.lineTo(p.w/2,p.h/2); ctx.closePath(); ctx.fill(); ctx.shadowBlur=10; ctx.fillStyle='rgba(220,210,255,0.3)'; ctx.beginPath(); ctx.ellipse(0,-p.h*0.1,p.w*0.2,p.h*0.2,0,0,Math.PI*2); ctx.fill(); } if(player.shieldHP>0){ ctx.shadowBlur=30; ctx.strokeStyle='rgba(0,210,211,0.6)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,p.w*0.8,0,Math.PI*2); ctx.stroke(); ctx.strokeStyle='rgba(0,210,211,0.15)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(0,0,p.w*0.9,0,Math.PI*2); ctx.stroke(); ctx.fillStyle='#00d2d3'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.fillText('◈'+player.shieldHP,0,p.h/2+28); } ctx.shadowBlur=0; ctx.restore(); if(player.invincible>0){ ctx.strokeStyle=`rgba(100,220,255,${0.15+0.1*Math.sin(frame*0.2)})`; ctx.lineWidth=2; ctx.setLineDash([6,8]); ctx.beginPath(); ctx.arc(p.x,p.y,p.w*0.8,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]); } } }
+if(gameState===STATE.PLAYING||gameState===STATE.GAMEOVER){ const p=player; const show=player.invincible<=0||Math.floor(player.invincible/4)%2===0; if(show){ ctx.save(); ctx.translate(p.x,p.y); const flick=Math.sin(frame*0.3)*0.3+0.7; const gE=ctx.createRadialGradient(0,p.h/2+4,2,0,p.h/2+12,20*flick); gE.addColorStop(0,`rgba(100,200,255,${0.9*flick})`); gE.addColorStop(0.3,`rgba(50,150,255,${0.6*flick})`); gE.addColorStop(1,'rgba(50,100,255,0)'); ctx.fillStyle=gE; ctx.beginPath(); ctx.ellipse(0,p.h/2+6,12*flick,18*flick,0,0,Math.PI*2); ctx.fill(); if(minModeIsPlane() && SPRITES[currentVehicle().id] && SPRITES[currentVehicle().id].complete && SPRITES[currentVehicle().id].naturalWidth){ const pv=currentVehicle(); const img=SPRITES[pv.id]; const iw=img.naturalWidth, ih=img.naturalHeight; const th=pv.id==='zero'?96:92; const tw=th*iw/ih; ctx.save(); ctx.shadowColor='rgba(80,200,255,0.45)'; ctx.shadowBlur=22; ctx.drawImage(img,-tw/2,-th/2,tw,th); ctx.restore(); } else { ctx.shadowColor='rgba(80,200,255,0.5)'; ctx.shadowBlur=30; ctx.fillStyle='#d4c4f0'; ctx.beginPath(); ctx.moveTo(0,-p.h/2); ctx.lineTo(-p.w/2,p.h/2); ctx.lineTo(-p.w/4,p.h/2-6); ctx.lineTo(0,p.h/2-2); ctx.lineTo(p.w/4,p.h/2-6); ctx.lineTo(p.w/2,p.h/2); ctx.closePath(); ctx.fill(); ctx.shadowBlur=10; ctx.fillStyle='rgba(220,210,255,0.3)'; ctx.beginPath(); ctx.ellipse(0,-p.h*0.1,p.w*0.2,p.h*0.2,0,0,Math.PI*2); ctx.fill(); } if(player.shieldHP>0){ ctx.shadowBlur=30; ctx.strokeStyle='rgba(0,210,211,0.6)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,p.w*0.8,0,Math.PI*2); ctx.stroke(); ctx.strokeStyle='rgba(0,210,211,0.15)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(0,0,p.w*0.9,0,Math.PI*2); ctx.stroke(); ctx.fillStyle='#00d2d3'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.fillText('◈'+player.shieldHP,0,p.h/2+28); } ctx.shadowBlur=0; ctx.restore(); if(player.invincible>0){ ctx.strokeStyle=`rgba(100,220,255,${0.15+0.1*Math.sin(frame*0.2)})`; ctx.lineWidth=2; ctx.setLineDash([6,8]); ctx.beginPath(); ctx.arc(p.x,p.y,p.w*0.8,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]); } } }
 for(const ft of floatingTexts){ ctx.globalAlpha=ft.life; ctx.fillStyle=ft.color; ctx.font=`bold ${ft.size}px 'Segoe UI',sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.shadowColor='rgba(0,0,0,0.8)'; ctx.shadowBlur=12; ctx.fillText(ft.text,ft.x,ft.y); } ctx.shadowBlur=0; ctx.globalAlpha=1;
 if(gameState===STATE.GAMEOVER){
 ctx.fillStyle=`rgba(0,0,0,${0.55+0.1*Math.sin(frame*0.02)})`; ctx.fillRect(0,0,W,H);
