@@ -598,6 +598,15 @@ canvas {
 .ammo-note { margin-top:7px; font-size:10.5px; color:rgba(255,220,190,0.5); text-align:center; }
 @media (max-width: 420px) { .vehicle-card img { width:96px; height:96px; } .vehicle-card .vdesc { font-size:9.5px; } }
 
+/* ===== 联机对战 ===== */
+.online-box { display:flex; flex-direction:column; gap:9px; }
+.online-status { font-size:11.5px; line-height:1.55; color:rgba(200,230,255,0.72); text-align:center; min-height:18px; word-break:break-all; }
+.online-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; }
+.online-btn { padding:8px 16px; border-radius:12px; border:1px solid rgba(116,185,255,0.45); background:linear-gradient(180deg, rgba(116,185,255,0.22), rgba(64,130,220,0.14)); color:#dff2ff; font-size:13px; font-weight:600; cursor:pointer; transition:0.18s; }
+.online-btn:hover { background:rgba(116,185,255,0.32); transform:translateY(-1px); }
+.online-btn.ghost { border-color:rgba(255,255,255,0.16); background:rgba(255,255,255,0.04); color:rgba(255,220,190,0.55); font-weight:500; }
+.online-input { width:96px; padding:8px 10px; border-radius:12px; border:1px solid rgba(116,185,255,0.35); background:rgba(0,0,0,0.35); color:#dff2ff; font-size:14px; font-weight:700; letter-spacing:3px; text-align:center; text-transform:uppercase; outline:none; }
+.online-input:focus { border-color:#74b9ff; box-shadow:0 0 0 3px rgba(116,185,255,0.15); }
 </style>
 </head>
 <body>
@@ -621,6 +630,18 @@ canvas {
       <span><b>☢ 胖子核弹 · 大招</b>按 空格 / 手柄A键 发射：瞬间清空全屏敌人并重创 Boss（冷却 12 秒）</span>
     </div>
     <div class="ammo-note" id="ammoNote"></div>
+  </div>
+  <div class="vehicle-row" id="onlineRow">
+    <div class="vr-title">🌐 联机对战 · 1v1 房间</div>
+    <div class="online-box">
+      <div class="online-status" id="onlineStatus">创建房间获得 4 位房间码，好友输入同一房间码即可加入（房主在下方、客机在上方）</div>
+      <div class="online-actions">
+        <button class="online-btn" id="createRoomBtn">➕ 创建房间</button>
+        <input class="online-input" id="roomCode" maxlength="4" placeholder="房间码" autocomplete="off" spellcheck="false">
+        <button class="online-btn" id="joinRoomBtn">🔗 加入房间</button>
+        <button class="online-btn ghost" id="leaveRoomBtn">✕ 断开</button>
+      </div>
+    </div>
   </div>
   <div class="diff-row" id="diffRow">
     <button class="diff-btn active" data-diff="0">✦ 简单</button>
@@ -728,6 +749,12 @@ const ammoRow=document.getElementById('ammoRow');
 const ammoGrid=document.getElementById('ammoGrid');
 const ammoTitle=document.getElementById('ammoTitle');
 const ammoNote=document.getElementById('ammoNote');
+const onlineRow=document.getElementById('onlineRow');
+const onlineStatus=document.getElementById('onlineStatus');
+const roomCode=document.getElementById('roomCode');
+const createRoomBtn=document.getElementById('createRoomBtn');
+const joinRoomBtn=document.getElementById('joinRoomBtn');
+const leaveRoomBtn=document.getElementById('leaveRoomBtn');
 const weaponInfo=document.getElementById('weaponInfo');
 const diffRow=document.getElementById('diffRow');
 const startBtn=document.getElementById('startBtn');
@@ -769,6 +796,10 @@ let modeIndex=0, diffIndex=0;
 let coreHP=100, coreMaxHP=100, coreActive=false;
 let darkMode=false, chaosMode=false;
 
+// ---------- 联机对战状态（Supabase Realtime 公共频道广播，无数据库依赖） ----------
+const RT_URL='wss://zkkqdeqylpkkjdajzsms.supabase.co/realtime/v1/websocket?apikey=sb_publishable_Ev7jUpBHaXoPCxeEzGcSpw_vk6Jfx42&vsn=1.0.0';
+let online={ role:null, code:'', ws:null, ref:0, topic:'', joined:false, id:Math.random().toString(36).slice(2,8), playing:false, started:false, peer:null, hostInfo:null, input:null, view:null, seq:0, sentEnd:false, endHandled:false, guestDash:false, lastInputAt:0, lastStateAt:0, pSlow:0 };
+
 const player={
 x:W/2,y:H-80,w:30,h:36,speed:4.5,shootCooldown:0,shootInterval:8,invincible:0,
 damage:1,bulletSpeed:8,bulletSize:4,extraBullets:0,shieldHP:0,maxShieldHP:0,
@@ -805,8 +836,9 @@ function getGamepad(){
     return gp;
 }
 
-function minModeIsPlane(){ return MODES[modeIndex] && (MODES[modeIndex].id==='plane' || MODES[modeIndex].id==='planeBoss' || MODES[modeIndex].id==='planeDuel'); }
+function minModeIsPlane(){ return MODES[modeIndex] && (MODES[modeIndex].id==='plane' || MODES[modeIndex].id==='planeBoss' || MODES[modeIndex].id==='planeDuel' || MODES[modeIndex].id==='planeOnline'); }
 function isDuelMode(){ return !!(MODES[modeIndex] && MODES[modeIndex].id==='planeDuel'); }
+function isOnlineMode(){ return !!(MODES[modeIndex] && MODES[modeIndex].id==='planeOnline'); }
 
 // ---------- 模式 ----------
 const MODES = [
@@ -823,6 +855,7 @@ const MODES = [
 { id:'plane', name:'飞机经典', icon:'✈', desc:'经典生存 · 自选子弹 · 🤖 AI 僚机护航' },
 { id:'planeBoss', name:'飞机Boss', icon:'👑', desc:'Boss 连战 · 🤖 AI 接管蒋介石：预判走位 / 闪现 / 弹幕协同' },
 { id:'planeDuel', name:'AI 对战', icon:'🤖', desc:'人机 1v1 · 反应 16ms 的 AI 对手（可自选座驾/子弹）' },
+{ id:'planeOnline', name:'联机对战', icon:'🌐', desc:'联机 1v1 · 创建房间/输入 4 位房间码，与好友实时对战' },
 ];
 const DIFFICULTIES = [
 { name:'简单', multiplier:0.6 },
@@ -895,6 +928,7 @@ case 'chaos': return { ...base, enemySpawn:25/diff, enemyCount:6+Math.floor(diff
 case 'plane': return { ...base, enemySpawn:32/diff, enemyCount:5+Math.floor(diff*2) };
 case 'planeBoss': return { ...base, enemySpawn:0, enemyCount:0, bossOnly:true };
 case 'planeDuel': return { ...base, enemySpawn:1e9, enemyCount:0, aiDuel:true };
+case 'planeOnline': return { ...base, enemySpawn:1e9, enemyCount:0, onlineDuel:true };
 default: return base;
 }
 }
@@ -988,6 +1022,7 @@ player.skillType='slow'; player.rapidFire=false; player.rapidTimer=0; player.sho
 aiWing=null; duelAI=null; duel=null; taunt={speaker:'',text:'',t:0,life:1}; tauntCd=0;
 if(MODES[modeIndex].id==='plane'){ aiWing=makeWingman(); aiWing.x=clamp(player.x-70,44,W-44); aiWing.y=clamp(player.y-40,60,H-40); showTaunt('🤖 僚机','wing',{force:true,life:150,cd:120}); }
 else if(MODES[modeIndex].id==='planeDuel'){ duelReset(); }
+else if(MODES[modeIndex].id==='planeOnline'){ onlineResetMatch(); }
 currentCfg=cfg;
 try{ const gh=document.querySelector?document.querySelector('#gameoverPanel h1'):null; if(gh) gh.textContent='✦ 坠毁'; }catch(e){}
 updateUI(); updateExpBar(); upgradePanel.style.display='none'; gameoverPanel.classList.remove('show');
@@ -1005,9 +1040,9 @@ _setText(killStat,'kill',kills);
 if(weaponInfo){
   let w='';
   if(minModeIsPlane() && gameState!==STATE.MENU){
-    if(isDuelMode()){
+    if(isDuelMode() || isOnlineMode()){
       const dk = (duel&&duel.dashCd>0) ? ('⚡'+Math.ceil(duel.dashCd/60)+'s') : '⚡就绪(空格)';
-      w = planeWeaponInfo() + ' · 人机对决['+aiCfg().name+'] · ' + dk;
+      w = isOnlineMode() ? (planeWeaponInfo() + ' · 联机['+(online.role==='guest'?'客机':'房主')+'] · ' + dk) : (planeWeaponInfo() + ' · 人机对决['+aiCfg().name+'] · ' + dk);
     } else {
       const nk = player.nukeCooldown>0 ? ('☢'+Math.ceil(player.nukeCooldown/60)+'s') : '☢就绪(空格)';
       w = planeWeaponInfo() + ' · ' + nk;
@@ -1187,9 +1222,9 @@ function aoeBlast(x,y,radius,dmg){
   if(bossActive&&boss&&Math.hypot(boss.x-x,boss.y-y)<=radius+boss.w/2){ if(bossTakeDamage(dmg)>0) playHit(); }
   if(bossHelper&&Math.hypot(bossHelper.x-x,bossHelper.y-y)<=radius+bossHelper.w/2){ bossHelper.hp-=dmg; if(bossHelper.hp>0) emitExplosion(bossHelper.x,bossHelper.y,'#ffffff',6,2); }
   // 人机对决：范围爆炸同样伤害 AI 对手
-  if(isDuelMode() && duelAI && duel && !duel.over && Math.hypot(duelAI.x-x,duelAI.y-y)<=radius+duelAI.w/2){
+  if((isDuelMode()||isOnlineMode()) && duelAI && duel && !duel.over && Math.hypot(duelAI.x-x,duelAI.y-y)<=radius+duelAI.w/2){
     if(duelAI.invuln<=0){
-      const dd=dmg*(duel.aiDmgMult||8); duelAI.hp-=dd; duel.hits++; score+=Math.round(dd*2); playHit(); if(Math.random()<0.25) showTaunt('🤖 AI 对手','duelHitAI');
+      const dd=dmg*(duel.aiDmgMult||8); duelAI.hp-=dd; duel.hits++; score+=Math.round(dd*2); playHit(); if(!isOnlineMode() && Math.random()<0.25) showTaunt('🤖 AI 对手','duelHitAI');
       if(duelAI.hp<=0) duelEnd(true);
     }
   }
@@ -1383,15 +1418,16 @@ function duelPlayerHit(dmg){
 function duelEnd(win){
   if(!duel||duel.over) return;
   duel.over=true;
-  if(win){ score+=1500; if(duelAI){ emitExplosion(duelAI.x,duelAI.y,'#ffd166',30,7); addFx(duelAI.x,duelAI.y,2.2); } playExplode(0.3); emitFloatingText(W/2,H/2-120,'🏆 你击败了 AI 对手!','#ffeaa7',36); }
+  if(win){ score+=1500; if(duelAI){ emitExplosion(duelAI.x,duelAI.y,'#ffd166',30,7); addFx(duelAI.x,duelAI.y,2.2); } playExplode(0.3); emitFloatingText(W/2,H/2-120, isOnlineMode()?'🏆 你击败了对手!':'🏆 你击败了 AI 对手!','#ffeaa7',36); }
   kills=duel.hits; wave=1; if(duel.hits>maxCombo) maxCombo=duel.hits;
-  showTaunt('🤖 AI 对手', win?'duelLose':'duelWin',{force:true,life:230});
+  if(isOnlineMode() && online.role==='host' && !online.sentEnd){ online.sentEnd=true; onlineSend({t:'end', hostWon:!!win, score:score, hits:duel.hits}); }
+  if(!isOnlineMode()) showTaunt('🤖 AI 对手', win?'duelLose':'duelWin',{force:true,life:230});
   gameOver();
   try{
     const h=document.querySelector?document.querySelector('#gameoverPanel h1'):null; if(h) h.textContent = win?'🏆 胜利！':'✦ 被击败';
     finalScore.textContent=score; finalWave.textContent=1; finalStage.textContent='0'; finalKills.textContent=duel.hits;
     finalCombo.textContent=Math.round(duel.playerHP);
-    finalMode.textContent='AI 对战 · '+currentVehicle().name+' · '+(win?'胜利':'失败');
+    finalMode.textContent=(isOnlineMode()?'联机对战':'AI 对战')+' · '+currentVehicle().name+' · '+(win?'胜利':'失败');
   }catch(e){}
 }
 function updateDuel(diff){
@@ -1497,6 +1533,301 @@ function updateDuel(diff){
   }
   if(duel.dashCd>0) duel.dashCd--;
 }
+// ================================================================
+//  🌐 联机对战（Supabase Realtime 公共频道广播 · 房主权威模拟）
+//  流程：房主「创建房间」→ 4 位房间码 → 好友输入房间码「加入房间」
+//        客机发送 join → 房主回 welcome 并开始本地模拟（客机=上方 P2）
+//        客机 30Hz 上传输入；房主 20Hz 下发状态快照；客机渲染快照视图
+// ================================================================
+function onlineSetStatus(txt){ online.status=txt; const el=document.getElementById('onlineStatus'); if(el) el.textContent=txt; }
+function onlineGenCode(){ const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c=''; for(let i=0;i<4;i++) c+=abc[Math.floor(Math.random()*abc.length)]; return c; }
+function onlineResetMatch(){
+  duel={ playerHP:120, playerMaxHP:120, dashCd:0, hits:0, over:false, aiDmgMult:3.5, aiBulletDmg:8 };
+  duelAI={ x:W/2, y:140, w:64, h:64, hp:120, maxHp:120, fireCd:0, ringCd:99999, dashCd:0, invuln:0, stun:0, burn:0, burnTick:30, burnDmg:0, dashFx:0, t:0, label:'对手', vi:0, ai:0 };
+  online.view=null; online.input={l:false,r:false,u:false,d:false,dash:false,tx:-1}; online.pSlow=0; online.sentEnd=false; online.endHandled=false; online.seq=0; online.lastStateAt=Date.now(); online.lastInputAt=Date.now();
+}
+function onlineSend(obj){
+  const ws=online.ws; if(!ws||ws.readyState!==1||!online.topic) return false;
+  try{ obj.from=online.id; ws.send(JSON.stringify({topic:online.topic, event:'broadcast', payload:{type:'broadcast', event:'msg', payload:obj}, ref:String(++online.ref)})); return true; }catch(e){ return false; }
+}
+function onlineClose(){ const ws=online.ws; online.ws=null; online.joined=false; try{ if(ws) ws.close(); }catch(e){} }
+function onlineConnect(code, role){
+  onlineClose();
+  online.code=code; online.role=role; online.topic='realtime:survivor-online-'+code; online.ref=0; online.joined=false; online.view=null; online.peer=null; online.hostInfo=null; online.sentEnd=false; online.endHandled=false; online.playing=false; online.started=false;
+  onlineSetStatus(role==='host' ? ('⏳ 正在创建房间 '+code+' …') : ('⏳ 正在连接房间 '+code+' …'));
+  try{
+    const ws=new WebSocket(RT_URL); online.ws=ws;
+    ws.onopen=()=>{
+      if(online.ws!==ws) return;
+      const r=String(++online.ref);
+      ws.send(JSON.stringify({topic:online.topic, event:'phx_join', payload:{config:{broadcast:{ack:false,self:false}, presence:{key:''}, private:false}}, ref:r, join_ref:r}));
+    };
+    ws.onmessage=(ev)=>{
+      if(online.ws!==ws) return;
+      let m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
+      if(m.event==='phx_reply' && m.payload && m.payload.status==='ok'){
+        online.joined=true;
+        if(role==='host'){ onlineSetStatus('✅ 房间已创建：'+code+' · 等待好友输入房间码加入…'); }
+        else { onlineSetStatus('✅ 已连接房间 '+code+' · 等待房主开始…'); onlineSend({t:'join', vi:vehicleIndex, ai:ammoIndex}); }
+      } else if(m.event==='broadcast'){
+        const p=m.payload&&m.payload.payload; if(p) onlineHandleMessage(p);
+      } else if(m.event==='phx_error' || m.event==='phx_close'){
+        onlineSetStatus('⚠️ 联机连接中断，请重新创建/加入房间');
+      }
+    };
+    ws.onerror=()=>{ if(online.ws===ws) onlineSetStatus('⚠️ 联机服务器连接失败，请检查网络后重试'); };
+    ws.onclose=()=>{ if(online.ws===ws){ online.joined=false; } };
+  }catch(e){ onlineSetStatus('⚠️ 当前浏览器不支持联机（WebSocket 不可用）'); }
+}
+function onlineHandleMessage(p){
+  if(!p || p.from===online.id) return;
+  if(online.role==='host'){
+    if(p.t==='join'){
+      if(!isOnlineMode() || online.playing || online.peer){ onlineSend({t:'full'}); return; }
+      online.peer={ vi:(p.vi|0), ai:(p.ai|0), id:p.from };
+      online.lastInputAt=Date.now();
+      onlineSend({t:'welcome', host:{vi:vehicleIndex, ai:ammoIndex, id:online.id, code:online.code}});
+      onlineStartHost();
+    } else if(p.t==='in'){
+      if(!online.input) return;
+      const k=p.k||[];
+      online.input.l=!!k[0]; online.input.r=!!k[1]; online.input.u=!!k[2]; online.input.d=!!k[3];
+      online.input.tx=(typeof p.tx==='number')?p.tx:-1;
+      if(p.dash) online.input.dash=true;
+      online.lastInputAt=Date.now();
+    } else if(p.t==='bye'){
+      if(gameState===STATE.PLAYING && duel && !duel.over){ emitFloatingText(W/2,H/2-60,'⚠️ 对手已离开房间，你获胜！','#ffeaa7',28); duelEnd(true); }
+    }
+  } else if(online.role==='guest'){
+    if(p.t==='full'){ onlineSetStatus('🚫 该房间已满或对局已开始，请换一个房间码或自己创建房间'); onlineClose(); online.role=null; }
+    else if(p.t==='welcome'){ online.hostInfo=p.host||{vi:0,ai:0}; if(gameState!==STATE.PLAYING || !online.playing){ onlineStartGuest(); } }
+    else if(p.t==='state'){
+      online.view=p; online.lastStateAt=Date.now();
+      if(duel && p.p1){ duel.dashCd=p.p1.cd||0; duel.playerHP=p.p1.hp; duel.playerMaxHP=p.p1.mhp; }
+      if(!online.playing){ online.playing=true; if(gameState!==STATE.PLAYING) gameState=STATE.PLAYING; }
+    }
+    else if(p.t==='end'){ onlineGuestEnd(!!p.hostWon, p); }
+  }
+}
+function onlineCreate(){
+  initAudio();
+  if(online.ws) onlineLeaveToMenu();
+  const code=onlineGenCode();
+  if(roomCode) roomCode.value=code;
+  gameState=STATE.MENU; upgradePanel.style.display='none'; gameoverPanel.classList.remove('show');
+  onlineConnect(code,'host');
+}
+function onlineJoin(){
+  initAudio();
+  const code=((roomCode&&roomCode.value)||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+  if(code.length<4){ onlineSetStatus('⚠️ 请输入 4 位房间码（由房主创建后告诉你）'); return; }
+  if(online.ws) onlineLeaveToMenu();
+  gameState=STATE.MENU; upgradePanel.style.display='none'; gameoverPanel.classList.remove('show');
+  onlineConnect(code,'guest');
+}
+function onlineStartHost(){
+  if(gameState===STATE.PLAYING) return;
+  const cfg=getModeConfig(modeIndex,diffIndex);
+  resetGame(cfg);
+  modePanel.classList.add('hidden'); upgradePanel.style.display='none'; gameoverPanel.classList.remove('show');
+  if(online.peer){ duelAI.vi=online.peer.vi; duelAI.ai=online.peer.ai; }
+  online.playing=true; online.started=true; online.lastInputAt=Date.now(); online.lastStateAt=Date.now();
+  gameState=STATE.PLAYING;
+  emitFloatingText(W/2,H/2-90,'🌐 联机对战开始！对手已加入房间 '+online.code,'#74b9ff',30);
+  onlineSetStatus('🎮 对战中：房间 '+online.code+' · 对手已连接（你在下方）');
+  onlineSendState();
+}
+function onlineStartGuest(){
+  resetGame(getModeConfig(modeIndex,diffIndex));
+  modePanel.classList.add('hidden'); upgradePanel.style.display='none'; gameoverPanel.classList.remove('show');
+  online.playing=true; online.started=true; online.view=null; online.lastStateAt=Date.now(); online.guestDash=false; online.endHandled=false;
+  gameState=STATE.PLAYING;
+  onlineSetStatus('🎮 对战中：房间 '+online.code+' · 你是客机（上方）· 方向键/WASD 移动，空格冲刺');
+}
+function updateOnlineGuest(){
+  if(!online.playing) return;
+  if(frame%2===0){
+    onlineSend({t:'in', k:[!!(keys['ArrowLeft']||keys['a']||keys['A']), !!(keys['ArrowRight']||keys['d']||keys['D']), !!(keys['ArrowUp']||keys['w']||keys['W']), !!(keys['ArrowDown']||keys['s']||keys['S'])], dash:!!online.guestDash, tx:(mouseActive?Math.round(targetX):-1)});
+    online.guestDash=false;
+  }
+  if(online.playing && online.lastStateAt && Date.now()-online.lastStateAt>8000 && !online.endHandled){
+    onlineGuestEnd(false,{hostWon:false, reason:'timeout', score:score, hits:0});
+    return;
+  }
+  if(frame%6===0) updateUI();
+}
+function onlineSendState(){
+  const ws=online.ws; if(!ws||ws.readyState!==1||online.role!=='host') return;
+  const ai=duelAI; if(!ai||!duel) return;
+  const pb=bullets.slice(-36).map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.w),Math.round(b.h),b.ammo||b.kind||'tnt']);
+  const eb=enemyBullets.slice(-90).map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.w),Math.round(b.h),b.ammo||'tnt']);
+  onlineSend({t:'state', n:online.seq++, f:frame,
+    p1:{x:Math.round(player.x),y:Math.round(player.y),hp:Math.round(duel.playerHP),mhp:duel.playerMaxHP,inv:player.invincible>0?1:0,cd:duel.dashCd},
+    p2:{x:Math.round(ai.x),y:Math.round(ai.y),hp:Math.round(ai.hp*10)/10,mhp:ai.maxHp,inv:ai.invuln>0?1:0,stun:ai.stun>0?1:0,df:ai.dashFx||0,cd:ai.dashCd||0},
+    pb, eb});
+}
+function onlineGuestEnd(hostWon, info){
+  if(online.endHandled) return; online.endHandled=true; online.playing=false;
+  score=(info&&typeof info.score==='number')?info.score:0;
+  kills=(info&&info.hits)||0; wave=1; maxCombo=kills;
+  gameOver();
+  try{
+    const h=document.querySelector?document.querySelector('#gameoverPanel h1'):null; if(h) h.textContent=hostWon?'✦ 被击败':'🏆 胜利！';
+    finalScore.textContent=score; finalWave.textContent=1; finalStage.textContent='0'; finalKills.textContent=kills; finalCombo.textContent='—';
+    finalMode.textContent='联机对战 · '+currentVehicle().name+' · '+(hostWon?'失败':'胜利')+((info&&info.reason==='timeout')?'（房主掉线）':'');
+  }catch(e){}
+}
+function onlineLeaveToMenu(){
+  if(online.ws){ try{ onlineSend({t:'bye'}); }catch(e){} try{ const w=online.ws; setTimeout(()=>{ try{ if(w) w.close(); }catch(e){} },80); }catch(e){} }
+  online.ws=null; online.joined=false;
+  online.role=null; online.code=''; online.playing=false; online.started=false; online.peer=null; online.hostInfo=null; online.view=null; online.input=null; online.sentEnd=false; online.endHandled=false; online.pSlow=0;
+  duel=null; duelAI=null;
+  if(roomCode) roomCode.value='';
+  gameoverPanel.classList.remove('show'); modePanel.classList.remove('hidden'); gameState=STATE.MENU;
+  onlineSetStatus('创建房间获得 4 位房间码，好友输入同一房间码即可加入（房主在下方、客机在上方）');
+  renderModes();
+}
+function restartCurrent(){
+  if(isOnlineMode() && (online.role==='host' || online.role==='guest' || online.ws || gameState===STATE.GAMEOVER)){ onlineLeaveToMenu(); }
+  else resetGame(currentCfg);
+}
+function updateOnlineHost(diff){
+  const ai=duelAI; if(!ai||!duel) return;
+  if(duel.over) return;
+  if(online.pSlow>0) online.pSlow--;
+  ai.t++;
+  // —— 玩家子弹命中客机（复用对决武器规则：TNT 爆炸 / 火焰灼烧 / 雪球冻结）——
+  const mult=duel.aiDmgMult;
+  for(let i=bullets.length-1;i>=0;i--){
+    const b=bullets[i]; let used=false;
+    if(b.ammo==='snow'){
+      if(rectCollide(b,ai)){ if(ai.invuln<=0){ ai.stun=Math.max(ai.stun,30); emitExplosion(b.x,b.y,'#cfefff',8,2.4); playHit(); } used=true; }
+      if(used) bullets.splice(i,1);
+      continue;
+    }
+    if(rectCollide(b,ai)){
+      if(ai.invuln>0){ used=true; }
+      else {
+        const dmg=b.damage*mult;
+        ai.hp-=dmg; duel.hits++; score+=Math.round(dmg*2); playHit(); emitExplosion(b.x,b.y,'#4dd0ff',6,2.4);
+        if(b.ammo==='flame'){ ai.burn=180; ai.burnDmg=Math.max(ai.burnDmg||0,b.burnDmg*mult); if(!ai.burnTick||ai.burnTick<=0) ai.burnTick=30; }
+        const aoeDmg=b.aoeDmg!==undefined?b.aoeDmg:b.damage*0.6;
+        if(b.aoe) aoeBlast(b.x,b.y,b.aoe,aoeDmg);
+        used=true;
+      }
+      if(used) bullets.splice(i,1);
+      if(ai.hp<=0){ duelEnd(true); return; }
+    }
+  }
+  // 客机灼烧
+  if(ai.burn>0){
+    ai.burn--;
+    if(frame%4===0) emitBurnParticle(ai.x+rand(-22,22), ai.y+rand(-24,20));
+    ai.burnTick=(ai.burnTick===undefined?30:ai.burnTick)-1;
+    if(ai.burnTick<=0){ ai.burnTick=30; const bd=ai.burnDmg||4; ai.hp-=bd; score+=Math.round(bd*2); emitExplosion(ai.x+rand(-16,16),ai.y+rand(-16,16),'#ff9f1a',4,2); if(ai.hp<=0){ duelEnd(true); return; } }
+  }
+  if(ai.invuln>0) ai.invuln--;
+  if(ai.dashFx>0) ai.dashFx--;
+  // —— 客机移动（来自联机输入，房主权威模拟） ——
+  const inp=online.input||{};
+  if(ai.stun>0){ ai.stun--; inp.dash=false; }
+  else {
+    const sp=4.2;
+    let mx=(inp.r?1:0)-(inp.l?1:0), my=(inp.d?1:0)-(inp.u?1:0);
+    if(typeof inp.tx==='number' && inp.tx>=0){ const dxp=inp.tx-ai.x; mx = dxp>6?1:(dxp<-6?-1:0); }
+    if(mx&&my){ const l=Math.hypot(mx,my); ai.x+=mx/l*sp; ai.y+=my/l*sp*0.8; } else { ai.x+=mx*sp; ai.y+=my*sp*0.8; }
+    if(inp.dash && ai.dashCd<=0){ ai.dashCd=150; ai.invuln=24; ai.dashFx=18; emitExplosion(ai.x,ai.y,'#74b9ff',10,3); playExplode(0.6); }
+    inp.dash=false;
+  }
+  ai.x=clamp(ai.x,ai.w/2,W-ai.w/2); ai.y=clamp(ai.y,84,Math.max(100,player.y-160));
+  if(ai.dashCd>0) ai.dashCd--;
+  // —— 客机开火（使用客机自选座驾/弹种，向下发射）——
+  if(ai.stun<=0){
+    ai.fireCd--;
+    if(ai.fireCd<=0){
+      const pv=VEHICLES[ai.vi]||VEHICLES[0]; const pa=AMMOS[ai.ai]||AMMOS[0];
+      const pro=pv.id==='pro', nine=pv.id==='nine';
+      ai.fireCd=Math.max(4, (pro?15:(nine?6:8)) - Math.floor(diff*0.5));
+      const speedBase=pa.id==='snow'?4.2:(pa.id==='flame'?5.2:5.0);
+      const count=(pro||nine)?2:1;
+      for(let k=0;k<count;k++){
+        const ox=count===1?0:(k===0?-13:13);
+        let dmg=0;
+        if(pa.id==='tnt') dmg=(pro?11:(nine?8:7));
+        else if(pa.id==='flame') dmg=(pro?8:(nine?6:5));
+        enemyBullets.push({x:ai.x+ox, y:ai.y+ai.h*0.32, w:pa.id==='snow'?20:(pa.id==='flame'?16:22), h:pa.id==='snow'?20:(pa.id==='flame'?24:22), speed:speedBase, vx:0, vy:speedBase, dmg:dmg, ammo:pa.id, duelAI:true});
+      }
+      if(Math.random()<0.3) playShoot();
+    }
+  }
+  // —— 下发快照（20Hz）——
+  if(frame%3===0) onlineSendState();
+  // —— 对手掉线检测（8 秒无输入/心跳）——
+  if(online.lastInputAt && Date.now()-online.lastInputAt>8000){
+    emitFloatingText(W/2,H/2-60,'⚠️ 对手掉线，你获胜！','#ffeaa7',28);
+    duelEnd(true);
+    return;
+  }
+}
+function drawOnlineGuest(){
+  const g=online.view;
+  ctx.save();
+  const grad0=ctx.createLinearGradient(0,0,0,H); grad0.addColorStop(0,'#0e0b1a'); grad0.addColorStop(0.5,'#130f22'); grad0.addColorStop(1,'#0b0815'); ctx.fillStyle=grad0; ctx.fillRect(0,0,W,H);
+  for(const star of stars){ ctx.globalAlpha=star.brightness*(0.7+0.3*Math.sin(star.twinkle)); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(star.x,(star.y+frame*0.6)%H,star.size,0,Math.PI*2); ctx.fill(); } ctx.globalAlpha=1;
+  if(!g){
+    ctx.fillStyle='rgba(255,255,255,0.75)'; ctx.font='20px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(online.playing?'等待房主状态…':('等待房主欢迎…'),W/2,H/2);
+    if(online.code){ ctx.fillStyle='rgba(180,220,255,0.55)'; ctx.font='14px Arial'; ctx.fillText('房间 '+online.code,W/2,H/2+36); }
+    ctx.restore(); return;
+  }
+  // 房主子弹（向上）
+  for(const b of (g.pb||[])){
+    const x=b[0],y=b[1],w=b[2],h=b[3],k=b[4];
+    if(k==='tnt'){ const im=SPRITES.tnt; if(im&&im.complete&&im.naturalWidth) ctx.drawImage(im,x-w/2,y-h/2,w,h); else { ctx.fillStyle='#ff7b4a'; ctx.fillRect(x-w/2,y-h/2,w,h); } }
+    else if(k==='flame'){ const gg=ctx.createRadialGradient(x,y,1,x,y,Math.max(w,h)*0.75); gg.addColorStop(0,'rgba(255,255,220,1)'); gg.addColorStop(0.45,'rgba(255,160,50,0.92)'); gg.addColorStop(1,'rgba(255,60,0,0)'); ctx.fillStyle=gg; ctx.beginPath(); ctx.arc(x,y,Math.max(w,h)*0.62,0,Math.PI*2); ctx.fill(); }
+    else { ctx.fillStyle='#dff2ff'; ctx.beginPath(); ctx.arc(x,y,w/2,0,Math.PI*2); ctx.fill(); }
+  }
+  // 客机子弹（向下）
+  for(const b of (g.eb||[])){
+    const x=b[0],y=b[1],w=b[2],am=b[4];
+    ctx.fillStyle = am==='flame' ? '#ff9f43' : (am==='snow' ? '#cfefff' : '#ff6b6b');
+    ctx.beginPath(); ctx.arc(x,y,Math.max(4,w/2),0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(x-1,y-1,Math.max(1.5,w/6),0,Math.PI*2); ctx.fill();
+  }
+  const h1=g.p1, p2=g.p2;
+  // 房主（下方，红圈，正常朝向朝上）
+  const hv=VEHICLES[online.hostInfo?online.hostInfo.vi:0]||VEHICLES[0];
+  const him=SPRITES[hv.id]||SPRITES.zero; const hth=hv.id==='pro'?88:(hv.id==='zero'?86:82);
+  ctx.save(); ctx.translate(h1.x,h1.y); ctx.strokeStyle='rgba(255,90,80,0.8)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,46,0,Math.PI*2); ctx.stroke();
+  if(him&&him.complete&&him.naturalWidth){ const tw=hth*him.naturalWidth/him.naturalHeight; ctx.drawImage(him,-tw/2,-hth/2,tw,hth); } else { ctx.fillStyle='#ff7675'; ctx.beginPath(); ctx.moveTo(0,-28); ctx.lineTo(-20,20); ctx.lineTo(20,20); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  ctx.fillStyle='rgba(255,200,190,0.9)'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🌐 房主对手',h1.x,h1.y+60);
+  // 自己（客机，上方，青圈，旋转180°朝下）
+  const mv=VEHICLES[vehicleIndex]||VEHICLES[0]; const mim=SPRITES[mv.id]||SPRITES.zero; const mth=mv.id==='pro'?84:(mv.id==='zero'?82:(mv.id==='nine'?80:74));
+  ctx.save(); ctx.translate(p2.x,p2.y);
+  if(p2.inv>0 && Math.floor(frame/3)%2===0) ctx.globalAlpha=0.45; else if(p2.stun>0) ctx.globalAlpha=0.8;
+  if(p2.df>0){ ctx.strokeStyle='rgba(116,185,255,0.7)'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(0,0,48+p2.df,0,Math.PI*2); ctx.stroke(); }
+  ctx.strokeStyle='rgba(77,208,255,0.9)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,42,0,Math.PI*2); ctx.stroke();
+  if(mim&&mim.complete&&mim.naturalWidth){ const tw=mth*mim.naturalWidth/mim.naturalHeight; ctx.save(); ctx.rotate(Math.PI); ctx.drawImage(mim,-tw/2,-mth/2,tw,mth); ctx.restore(); } else { ctx.fillStyle='#4dd0ff'; ctx.beginPath(); ctx.moveTo(0,26); ctx.lineTo(-20,-18); ctx.lineTo(20,-18); ctx.closePath(); ctx.fill(); }
+  ctx.restore(); ctx.globalAlpha=1;
+  ctx.fillStyle='rgba(180,235,255,0.9)'; ctx.font='12px Arial'; ctx.fillText('🌐 你（客机）',p2.x,p2.y+60);
+  // 顶部：自己（客机）血条；底部：房主血条
+  const bw=280,hb=12,bx=W/2-bw/2,by=24;
+  ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(bx,by,bw,hb); ctx.fillStyle='#4dd0ff'; ctx.fillRect(bx,by,bw*Math.max(0,Math.min(1,p2.hp/p2.mhp)),hb);
+  ctx.fillStyle='#d6f6ff'; ctx.font='bold 13px Arial'; ctx.fillText('🌐 你（客机）  '+Math.round(p2.hp)+' / '+p2.mhp, W/2, by-8);
+  const py2=H-30;
+  ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(bx,py2,bw,hb); ctx.fillStyle='#ff6b6b'; ctx.fillRect(bx,py2,bw*Math.max(0,Math.min(1,h1.hp/h1.mhp)),hb);
+  ctx.fillStyle='#ffd9d0'; ctx.font='bold 13px Arial'; ctx.fillText('🌐 房主对手  '+Math.round(h1.hp)+' / '+h1.mhp, W/2, py2-9);
+  ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.font='12px Arial'; ctx.fillText('⚡冲刺 '+(h1.cd>0?Math.ceil(h1.cd/60)+'s':'就绪（空格）')+'   ·   房间 '+online.code, W/2, H-52);
+  ctx.restore();
+}
+// —— 联机按钮绑定 ——
+try{
+  if(createRoomBtn) createRoomBtn.addEventListener('click',()=>onlineCreate());
+  if(joinRoomBtn) joinRoomBtn.addEventListener('click',()=>onlineJoin());
+  if(leaveRoomBtn) leaveRoomBtn.addEventListener('click',()=>onlineLeaveToMenu());
+  if(roomCode) roomCode.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); onlineJoin(); } });
+  window.addEventListener('beforeunload',()=>{ try{ if(online.ws){ onlineSend({t:'bye'}); online.ws.close(); } }catch(e){} });
+}catch(e){}
 // ---------- 飞机模式扩展逻辑：爆炸特效 / 特朗普召唤机 / 空地炸弹 / 红军援军 / 天皇辅助 ----------
 function updatePlaneExtras(){
   const diff=DIFFICULTIES[diffIndex].multiplier;
@@ -1513,7 +1844,7 @@ function updatePlaneExtras(){
     } else if(p.phase==='attack'){
       let tgt=null, bd=1e9;
       if(bossActive&&boss){ tgt=boss; bd=0; }
-      if(!tgt && isDuelMode() && duelAI){ tgt=duelAI; bd=0; }
+      if(!tgt && (isDuelMode()||isOnlineMode()) && duelAI){ tgt=duelAI; bd=0; }
       if(!tgt){ for(const e of enemies){ const d=Math.hypot(e.x-p.x,e.y-(p.y+40)); if(d<bd){bd=d; tgt=e;} } }
       let tx=p.x, ty=p.targetY;
       if(tgt){ tx=clamp(tgt.x,36,W-36); ty=clamp(tgt.y-110,110,p.targetY+50); }
@@ -1534,7 +1865,7 @@ function updatePlaneExtras(){
     const b=strikeBombs[i]; b.t++;
     if(b.target){
       const t=b.target;
-      const alive = (t===boss&&bossActive) || (t===bossHelper&&bossHelper) || enemies.includes(t) || (t===duelAI && isDuelMode() && !!duelAI);
+      const alive = (t===boss&&bossActive) || (t===bossHelper&&bossHelper) || enemies.includes(t) || (t===duelAI && (isDuelMode()||isOnlineMode()) && !!duelAI);
       if(alive){ b.tx=t.x; b.ty=t.y; } else b.target=null;
     }
     const dx=b.tx-b.x, dy=b.ty-b.y, d=Math.hypot(dx,dy);
@@ -1638,21 +1969,21 @@ function handleMove(cx){ const rect=canvas.getBoundingClientRect(); const scaleX
 canvas.addEventListener('mousemove',e=>{ e.preventDefault(); initAudio(); handleMove(e.clientX); });
 canvas.addEventListener('mouseenter',()=>{ mouseActive=true; });
 canvas.addEventListener('mouseleave',()=>{});
-canvas.addEventListener('touchstart',e=>{ e.preventDefault(); initAudio(); const t=e.touches[0]; if(t){ touchId=t.identifier; handleMove(t.clientX); } if(gameState===STATE.GAMEOVER){ resetGame(currentCfg); } }, {passive:false});
+canvas.addEventListener('touchstart',e=>{ e.preventDefault(); initAudio(); const t=e.touches[0]; if(t){ touchId=t.identifier; handleMove(t.clientX); } if(gameState===STATE.GAMEOVER){ restartCurrent(); } }, {passive:false});
 canvas.addEventListener('touchmove',e=>{ e.preventDefault(); const t=Array.from(e.touches).find(t=>t.identifier===touchId)||e.touches[0]; if(t) handleMove(t.clientX); }, {passive:false});
 canvas.addEventListener('touchend',e=>{ e.preventDefault(); touchId=null; }, {passive:false});
 canvas.addEventListener('touchcancel',e=>{ e.preventDefault(); touchId=null; }, {passive:false});
-canvas.addEventListener('click',e=>{ initAudio(); if(gameState===STATE.GAMEOVER){ resetGame(currentCfg); } });
+canvas.addEventListener('click',e=>{ initAudio(); if(gameState===STATE.GAMEOVER){ restartCurrent(); } });
 let keys={};
 document.addEventListener('keydown',e=>{
 keys[e.key]=true;
-if(e.key===' '||e.key==='Space'){ e.preventDefault(); if(e.repeat) return; if(gameState===STATE.PLAYING){ if(minModeIsPlane()){ if(isDuelMode()) duelPlayerDash(); else fireNuke(); } else activateSkill(); } else if(gameState===STATE.GAMEOVER){ resetGame(currentCfg); } }
+if(e.key===' '||e.key==='Space'){ e.preventDefault(); if(e.repeat) return; if(gameState===STATE.PLAYING){ if(isOnlineMode()){ if(online.role==='guest'){ online.guestDash=true; } else if(online.role==='host'){ duelPlayerDash(); } } else if(minModeIsPlane()){ if(isDuelMode()) duelPlayerDash(); else fireNuke(); } else activateSkill(); } else if(gameState===STATE.GAMEOVER){ restartCurrent(); } }
 if(keys['ArrowLeft']||keys['ArrowRight']||keys['a']||keys['A']||keys['d']||keys['D']){ mouseActive=false; }
 initAudio();
 });
 document.addEventListener('keyup',e=>{ keys[e.key]=false; });
-restartBtn.addEventListener('click',()=>{ resetGame(currentCfg); });
-backMenuBtn.addEventListener('click',()=>{ gameoverPanel.classList.remove('show'); modePanel.classList.remove('hidden'); gameState=STATE.MENU; });
+restartBtn.addEventListener('click',()=>{ restartCurrent(); });
+backMenuBtn.addEventListener('click',()=>{ onlineLeaveToMenu(); });
 exitBtn.addEventListener('click',()=>{
 if(gameState===STATE.PLAYING||gameState===STATE.UPGRADING){
 if(confirm('确定退出？进度会丢失。')){
@@ -1674,6 +2005,8 @@ modeGrid.appendChild(card);
 });
 vehicleRow.classList.toggle('show', minModeIsPlane());
 ammoRow.classList.toggle('show', minModeIsPlane());
+onlineRow.classList.toggle('show', isOnlineMode());
+if(isOnlineMode()){ try{ gameoverPanel.classList.remove('show'); }catch(e){} }
 if(minModeIsPlane()){ renderVehicles(); renderAmmos(); }
 }
 function renderVehicles(){
@@ -1713,6 +2046,10 @@ if(btn){ diffIndex=parseInt(btn.dataset.diff); renderDiff(); }
 });
 startBtn.addEventListener('click',()=>{
 initAudio();
+if(isOnlineMode()){
+  if(!online.role || online.role==='guest'){ onlineSetStatus('联机对战：请先点「创建房间」成为房主，或输入 4 位房间码后点「加入房间」'); return; }
+  onlineSetStatus('⏳ 房间 '+online.code+' 已创建，等待好友输入该房间码加入…（好友加入后自动开始，无需点开始战斗）'); return;
+}
 const cfg=getModeConfig(modeIndex,diffIndex);
 resetGame(cfg);
 modePanel.classList.add('hidden');
@@ -1739,6 +2076,7 @@ frame++; gameTime++;
 const cfg=currentCfg||getModeConfig(modeIndex,diffIndex);
 const diff=DIFFICULTIES[diffIndex].multiplier;
 const mode=MODES[modeIndex].id;
+if(mode==='planeOnline' && online.role==='guest'){ updateOnlineGuest(); return; }
 
 if(timerActive){ timerCurrent--; if(timerCurrent<=0){ gameOver(); return; } updateUI(); }
 if(coreActive&&coreHP<=0){ gameOver(); return; }
@@ -1757,7 +2095,7 @@ const stageBonus=Math.floor(stage*0.8);
 const baseDiff=1+stageBonus*0.2;
 difficulty=baseDiff*diff;
 
-if(mode!=='planeDuel' && enemies.length===0&&!bossActive){
+if(mode!=='planeDuel' && mode!=='planeOnline' && enemies.length===0&&!bossActive){
 wave++;
 if(mode==='bossrush'||mode==='planeBoss'){ spawnBoss(cfg); } else {
 const count=Math.min(15, Math.floor(cfg.enemyCount+wave*0.6));
@@ -1777,7 +2115,7 @@ if(keys['ArrowDown']||keys['s']||keys['S']) moveY=1;
 
 if(gp&&(Math.abs(padX)>0.05||Math.abs(padY)>0.05)){
 moveX=padX; moveY=padY; mouseActive=false;
-if(padA&&!gamepadButtonPressed.a){ gamepadButtonPressed.a=true; if(minModeIsPlane()){ if(isDuelMode()) duelPlayerDash(); else fireNuke(); } else activateSkill(); }
+if(padA&&!gamepadButtonPressed.a){ gamepadButtonPressed.a=true; if(isOnlineMode()){ if(online.role==='guest') online.guestDash=true; else if(online.role==='host') duelPlayerDash(); } else if(minModeIsPlane()){ if(isDuelMode()) duelPlayerDash(); else fireNuke(); } else activateSkill(); }
 if(!padA) gamepadButtonPressed.a=false;
 } else {
 if(moveX===0&&moveY===0&&mouseActive){
@@ -1789,7 +2127,7 @@ player.x+=dx*followSpeed;
 if(moveX!==0||moveY!==0){
 const len=Math.hypot(moveX,moveY);
 const normX=moveX/len, normY=moveY/len;
-const spd=player.speed*1.2;
+const spd=player.speed*1.2*((online.pSlow>0)?0.55:1);
 player.x+=normX*spd;
 player.y+=normY*spd;
 mouseActive=false;
@@ -1834,7 +2172,10 @@ for(let i=enemyBullets.length-1;i>=0;i--){
   const b=enemyBullets[i]; b.x+=(b.vx||0)*slow; b.y+=(b.vy||b.speed)*slow;
   if(b.y>H+20||b.x<-20||b.x>W+20){ enemyBullets.splice(i,1); continue; }
   if(rectCollide({x:player.x,y:player.y,w:player.w*0.6,h:player.h*0.6},{x:b.x,y:b.y,w:b.w,h:b.h})){
-    if(mode==='planeDuel'){ duelPlayerHit(duel?duel.aiBulletDmg:8); enemyBullets.splice(i,1); if(gameState!==STATE.PLAYING) return; }
+    if(mode==='planeDuel' || mode==='planeOnline'){
+      if(mode==='planeOnline' && b.ammo==='snow') online.pSlow=60;
+      duelPlayerHit(b.dmg!==undefined?b.dmg:(duel?duel.aiBulletDmg:8)); enemyBullets.splice(i,1); if(gameState!==STATE.PLAYING) return;
+    }
     else { playerHit(); enemyBullets.splice(i,1); }
     continue;
   }
@@ -1845,7 +2186,7 @@ for(let i=enemyBullets.length-1;i>=0;i--){
 
 const spawnRate=Math.max(6, cfg.enemySpawn - wave*0.2 - stage*0.5);
 const enemyLimit=Math.min(40, cfg.enemyCount + wave*1.2 + stage*2);
-if(mode!=='bossrush'&&mode!=='planeBoss'&&mode!=='planeDuel'&&!bossActive&&enemies.length<enemyLimit){
+if(mode!=='bossrush'&&mode!=='planeBoss'&&mode!=='planeDuel'&&mode!=='planeOnline'&&!bossActive&&enemies.length<enemyLimit){
 if(frame%Math.floor(spawnRate)===0&&Math.random()<0.4+(wave*0.01)){ spawnEnemy(false,cfg); }
 }
 for(let i=enemies.length-1;i>=0;i--){
@@ -2079,6 +2420,7 @@ if(!used&&bossHelper&&rectCollide(b,bossHelper)){ bossHelper.hp-=b.damage; used=
 if(used) bullets.splice(i,1);
 }
 if(mode==='planeDuel'){ updateDuel(diff); if(gameState!==STATE.PLAYING) return; }
+else if(mode==='planeOnline' && online.role==='host'){ updateOnlineHost(diff); if(gameState!==STATE.PLAYING) return; }
 
 if(coreActive){
 for(const e of enemies){ if(dist(e,{x:W/2,y:H/2})<60){ coreHP-=0.03*diff; if(coreHP<=0){ coreHP=0; gameOver(); return; } } }
@@ -2112,6 +2454,7 @@ function _ensureBulletGrads(){
   _fgFlame.addColorStop(0,'rgba(255,255,225,1)'); _fgFlame.addColorStop(0.3,'rgba(255,205,70,0.95)'); _fgFlame.addColorStop(0.62,'rgba(255,110,30,0.8)'); _fgFlame.addColorStop(1,'rgba(255,50,0,0)');
 }
 function draw(){
+if(isOnlineMode() && online.role==='guest'){ drawOnlineGuest(); return; }
 ctx.save();
 if(screenShake>0.5){ const sx=(Math.random()-0.5)*screenShake*1.2; const sy=(Math.random()-0.5)*screenShake*1.2; ctx.translate(sx,sy); }
 const grad=ctx.createLinearGradient(0,0,0,H);
@@ -2272,7 +2615,7 @@ if(aiWing && aiWing.down<=0){
   ctx.fillStyle='rgba(180,235,255,0.9)'; ctx.font='11px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🤖 AI 僚机·'+aiCfg().name,w.x,w.y+40);
 }
 // —— AI 对战（1v1 人机对决）绘制 ——
-if(isDuelMode() && duel && duelAI){
+if((isDuelMode() || isOnlineMode()) && duel && duelAI){
   const ai=duelAI; const im=SPRITES.zero; const cy=ai.y+Math.sin(frame*0.06)*3;
   ctx.save(); ctx.translate(ai.x,cy);
   if(ai.dashFx>0){ ctx.strokeStyle='rgba(116,185,255,'+(0.3+0.6*ai.dashFx/18)+')'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(0,0,ai.w*0.7+ai.dashFx,0,Math.PI*2); ctx.stroke(); }
@@ -2284,12 +2627,12 @@ if(isDuelMode() && duel && duelAI){
   ctx.restore(); ctx.globalAlpha=1;
   if(ai.burn>0){ ctx.fillStyle='rgba(255,110,30,'+(0.24+0.1*Math.sin(frame*0.4))+')'; ctx.beginPath(); ctx.arc(ai.x,cy,ai.w*0.66,0,Math.PI*2); ctx.fill(); }
   ctx.fillStyle='rgba(255,210,200,0.9)'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText(ai.stun>0?'❄ AI 冻结中':('🤖 '+aiCfg().name+' AI 对手'), ai.x, cy+ai.w*0.58+16);
+  ctx.fillText(ai.stun>0?'❄ 对手冻结中':(isOnlineMode()?('🌐 对手 · 房间 '+online.code):('🤖 '+aiCfg().name+' AI 对手')), ai.x, cy+ai.w*0.58+16);
   // 顶部 AI 血条
   const bw=280, hb=12, bx=W/2-bw/2, by=24;
   ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(bx,by,bw,hb);
   ctx.fillStyle='#ff6b6b'; ctx.fillRect(bx,by,bw*Math.max(0,ai.hp/ai.maxHp),hb);
-  ctx.fillStyle='#ffd9d0'; ctx.font='bold 13px Arial'; ctx.fillText('🤖 '+aiCfg().name+' AI 对手  '+Math.max(0,Math.round(ai.hp))+' / '+ai.maxHp, W/2, by-8);
+  ctx.fillStyle='#ffd9d0'; ctx.font='bold 13px Arial'; ctx.fillText((isOnlineMode()?('🌐 对手（客机）  '):('🤖 '+aiCfg().name+' AI 对手  '))+Math.max(0,Math.round(ai.hp))+' / '+ai.maxHp, W/2, by-8);
   // 底部玩家血条 + 冲刺冷却
   const pw2=240, ph2=12, px2=W/2-pw2/2, py2=H-30;
   ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(px2,py2,pw2,ph2);
