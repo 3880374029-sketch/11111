@@ -15,7 +15,9 @@ const Auth = (function () {
     if (!window.supabase || !window.supabase.createClient) return null;
     _client = window.supabase.createClient(
       window.SUPABASE_URL,
-      window.SUPABASE_ANON_KEY
+      window.SUPABASE_ANON_KEY,
+      // PKCE：GitHub 回调回来的是 ?code=...，由 SDK 在本页用本地保存的 verifier 换取会话
+      { auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } }
     );
     return _client;
   }
