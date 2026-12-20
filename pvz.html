@@ -533,26 +533,36 @@ function update(dt){
       z.digTunnel = ((z.digT % 8) < 3);
       sp *= z.digTunnel ? 1.4 : 0.5;
     }
-    z.x -= sp*dt;
 
-    z.chewT = (z.chewT||0)+dt;
+    // 先判定面前是否有可吃的植物：有就停下啃，不再前进
+    let eating = false;
     if (!z.digTunnel){
       const c = cellOfX(z.x);
-      const key = z.row+","+c;
-      const p = grid[key];
-      if (p && p.hp>0){
+      const p = grid[z.row+","+c];
+      const px = colX(c) + G.cw/2;          // 植物中心
+      const reached = z.x <= px + 26;        // 僵尸走到植物跟前才开吃
+      if (p && p.hp>0 && reached){
         if (p.key==="potato" && p.armed){
+          // 踩到已激活的土豆雷：爆炸，僵尸不停留
           boomCell(z.row, c, PLANTS.potato.dmg);
           p.hp = 0;
           z.hp -= 60; z.flash = 0.2;
-        } else if (z.chewT >= 0.55){
-          z.chewT = 0; p.hp -= z.dmg; z.chewing = 0.25;
+        } else {
+          eating = true;
+          z.chewT = (z.chewT||0)+dt;
+          if (z.chewT >= 0.55){
+            z.chewT = 0; p.hp -= z.dmg; z.chewing = 0.25;
+          }
+          if (z.giant){
+            z.biteT = (z.biteT||0)+dt;
+            if (z.biteT>=6){ z.biteT=0; p.hp=0; addParticle(colX(c)+G.cw/2, rowY(z.row)+G.ch/2,"💥"); }
+          }
         }
-        if (z.giant){
-          z.biteT = (z.biteT||0)+dt;
-          if (z.biteT>=6){ z.biteT=0; p.hp=0; addParticle(colX(c)+G.cw/2, rowY(z.row)+G.ch/2,"💥"); }
-        }
-      } else z.chewT = Math.min(z.chewT, 0.55);
+      }
+    }
+    if (!eating){
+      z.x -= sp*dt;
+      z.chewT = Math.min(z.chewT||0, 0.55);
     }
 
     if (z.hp<=0 && !z.dead){
@@ -602,7 +612,7 @@ function explode(r,c,dmg,range){
 function spawnZombie(type, row, atX){
   const d = ZOMBIES[type];
   zombies.push({
-    type, row, em:d.em, hp:d.hp, maxhp:d.hp, speed:d.speed,
+    type, row, em:d.em, hp:d.hp, maxhp:d.hp, speed:d.speed, dmg:d.dmg,
     big:!!d.big, small:!!d.small, giant:!!d.giant, leaper:!!d.leaper,
     paper:!!d.paper, door:!!d.door, digger:!!d.digger, split:!!d.split,
     cone:!!d.cone, bucket:!!d.bucket,
