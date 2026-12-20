@@ -47,7 +47,8 @@ html,body { width:100%; height:100%; overflow:hidden; background:#0a120a; font-f
   box-shadow:0 3px 0 #3a2a10, inset 0 1px 0 rgba(255,255,255,.5);
 }
 .card:hover { transform:translateY(-3px); box-shadow:0 6px 10px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.5); }
-.card .em { font-size:34px; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+.card .em { font-size:34px; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); width:56px; height:56px; display:flex; align-items:center; justify-content:center; }
+.card .em img { width:56px; height:56px; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
 .card .cost {
   position:absolute; bottom:2px; left:0; right:0;
   font-size:13px; font-weight:800; color:#1d4d12; text-shadow:0 1px 0 #fff8;
@@ -217,12 +218,12 @@ const G = { gx:200, gy:46, cw:106, ch:112 };      // 草坪网格（房子占左
 const HOUSE_X = 150;                               // 房子右缘（割草机起点）
 const LANE_BOTTOM = G.gy + PL.rows*G.ch;           // 664
 
-// ---------- 植物数据 ----------
+// ---------- 植物数据（原版图片素材：assets/ 下真图 + emoji 兜底） ----------
 const PLANTS = {
-  sunflower : { name:"向日葵",  em:"🌻", cost:50,  cd:5,  hp:300,  type:"sun",  sunEvery:20, sunFirst:8, desc:"每20秒产25阳光" },
-  pea       : { name:"豌豆射手",em:"🌱", cost:100, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, desc:"每1.5秒发射豌豆" },
+  sunflower : { name:"向日葵",  em:"🌻", img:"assets/sunflower.png", cost:50,  cd:5,  hp:300,  type:"sun",  sunEvery:20, sunFirst:8, desc:"每20秒产25阳光" },
+  pea       : { name:"豌豆射手",em:"🌱", img:"assets/peashooter.png", cost:100, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, desc:"每1.5秒发射豌豆" },
   snow      : { name:"寒冰射手",em:"❄️", cost:175, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, slow:true, desc:"豌豆使僵尸减速3秒" },
-  repeater  : { name:"双发射手",em:"🌿", cost:200, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, shots:2, desc:"一次发射两颗豌豆" },
+  repeater  : { name:"双发射手",em:"🌿", img:"assets/Gatling_Pea_Fixed.png", cost:200, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, shots:2, desc:"一次发射两颗豌豆" },
   torch     : { name:"火炬树桩",em:"🔥", cost:150, cd:30, hp:300,  type:"torch", desc:"点燃经过的普通豌豆，伤害翻倍" },
   walnut    : { name:"坚果墙",  em:"🌰", cost:50,  cd:30, hp:4000, type:"wall", desc:"高血量屏障" },
   cherry    : { name:"樱桃炸弹",em:"🍒", cost:150, cd:30, hp:300,  type:"boom", fuse:1.8, range:1, dmg:900, desc:"1.8秒后爆炸，摧毁3x3内僵尸" },
@@ -291,6 +292,21 @@ const LEVELS = [
 ];
 const UNLOCK_MAX = PLANT_ORDER;
 
+// ---------- 原版图片素材 ----------
+// 从 PvZ clone 仓库下载的植物贴图；加载失败自动回退 emoji
+const IMG = {};
+function loadImg(src, key){
+  const im = new Image();
+  im.onload = ()=>{ IMG[key] = im; };
+  im.onerror = ()=>{ IMG[key] = null; };   // 加载失败 → 渲染时走 emoji 兜底
+  im.src = src;
+}
+// 有 img 的植物
+["sunflower","pea","snow","repeater","torch","walnut","cherry","potato","chomper","scarypea"].forEach(k=>{
+  const d = PLANTS[k];
+  if (d.img) loadImg(d.img, k);
+});
+
 // ---------- 状态 ----------
 let state = "menu";
 let level = LEVELS[0];
@@ -343,7 +359,10 @@ function buildCards(){
     const p = PLANTS[k];
     const el = document.createElement("div");
     el.className = "card" + (unlock.includes(k)?"":" locked");
-    el.innerHTML = '<div class="em">'+p.em+'</div><div class="cost">'+p.cost+'</div>'+
+    const iconHtml = p.img
+      ? '<div class="em"><img src="'+p.img+'" alt="'+p.name+'" onerror="this.remove()"></div>'
+      : '<div class="em">'+p.em+'</div>';
+    el.innerHTML = iconHtml + '<div class="cost">'+p.cost+'</div>'+
       '<div class="lock">🔒</div><div class="cd"></div>';
     el.title = p.name + " " + p.cost + "阳光 · " + p.desc;
     el.addEventListener("click", ()=>selectCard(k));
@@ -658,21 +677,31 @@ function draw(){
   /* === 割草机（原版红色小推车） === */
   for (const m of mowers) if (!m.gone) drawMower(m);
 
-  /* === 种植物 === */
+  /* === 种植物（有真图用图，否则 emoji） === */
   for (const p of plants){
     const d = PLANTS[p.key];
     const x = colX(p.c)+G.cw/2, y = rowY(p.r)+G.ch/2;
     ctx.save();
-    if (p.key==="potato"){
-      if (p.armed){ ctx.font="40px serif"; ctx.fillText("💣", x-20, y+14); }
-      else { ctx.font="36px serif"; ctx.globalAlpha=.85; ctx.fillText("🥔", x-18, y+14); ctx.globalAlpha=1; }
+    ctx.textAlign = "center";
+    const rec = p.recoil? -4:0;
+    const im = IMG[p.key];
+    if (im){
+      // 原版贴图：按格子自适应尺寸
+      const sz = G.cw*0.92;
+      const iw = im.naturalWidth, ih = im.naturalHeight;
+      const s = Math.min(sz/iw, sz/ih);
+      const dw = iw*s, dh = ih*s;
+      const recY = (p.recoil? -4:0);
+      ctx.drawImage(im, x-dw/2, y-dh/2+8+recY, dw, dh);
+    } else if (p.key==="potato"){
+      if (p.armed){ ctx.font="40px serif"; ctx.fillText("💣", x, y+14); }
+      else { ctx.font="36px serif"; ctx.globalAlpha=.85; ctx.fillText("🥔", x, y+14); ctx.globalAlpha=1; }
     }
     else if (p.key==="cherry"){
-      ctx.font="44px serif"; const wob = Math.sin((p.pulse||0)*10)*3; ctx.fillText("🍒", x-22, y+18+wob);
+      ctx.font="44px serif"; const wob = Math.sin((p.pulse||0)*10)*3; ctx.fillText("🍒", x, y+18+wob);
     }
     else {
-      const rec = p.recoil? -4:0;
-      ctx.font = "44px serif"; ctx.textAlign="center";
+      ctx.font = "44px serif";
       ctx.fillText(d.em, x, y+16+rec);
     }
     ctx.restore();
