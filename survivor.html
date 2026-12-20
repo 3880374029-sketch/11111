@@ -654,6 +654,11 @@ canvas {
 </div>
 </div>
 
+<!-- 云端成绩同步依赖（顺序：SDK → 配置 → 认证模块） -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+
 <script>
 // ================================================================
 //  游戏逻辑 — 完整保留，仅 UI 样式焕新
@@ -1056,6 +1061,12 @@ finalKills.textContent=kills;
 finalCombo.textContent=maxCombo;
 finalMode.textContent=MODES[modeIndex].name+(minModeIsPlane()?' · '+currentVehicle().name:'')+' ('+DIFFICULTIES[diffIndex].name+')';
 gameoverPanel.classList.add('show');
+// 云端成绩上报（仅在登录且优于历史成绩时写入；失败不影响游戏）
+try{
+ if(window.Auth && Auth.isReady()){
+  Auth.saveRecord('survivor', MODES[modeIndex].id, ['easy','normal','hard'][diffIndex] || 'normal', {score:score, wave:wave, kills:kills, survived_seconds:Math.floor(gameTime/60)}).catch(()=>{});
+ }
+}catch(e){}
 }
 
 let targetX=W/2, mouseActive=false;
