@@ -833,7 +833,7 @@ let vehicleIndex = 0;
 function currentVehicle(){ return VEHICLES[vehicleIndex] || VEHICLES[0]; }
 // ---------- 飞机模式：子弹选择（TNT / 火焰弹 / 雪球；胖子核弹为空格大招） ----------
 const AMMOS = [
- { id:'tnt', name:'TNT 子弹', icon:'', img:'assets/plane/final.png', desc:'命中后小范围爆炸' },
+ { id:'tnt', name:'TNT 子弹', icon:'', img:'assets/plane/tnt.png', desc:'命中后小范围爆炸' },
  { id:'flame', name:'火焰弹', icon:'🔥', img:'', desc:'点燃怪物，灼烧 3 秒' },
  { id:'snow', name:'雪球', icon:'❄', img:'', desc:'只击退不伤害，换有伤害的子弹才能击杀' },
 ];
@@ -841,7 +841,7 @@ let ammoIndex = 0;
 function currentAmmo(){ return AMMOS[ammoIndex] || AMMOS[0]; }
 const NUKE = { name:'胖子核弹', cooldown:720 };
 const SPRITES = {};
-[['zero','assets/plane/zero.png'],['nine','assets/plane/ninebot.png'],['soldier','assets/plane/soldier.png'],['bomb','assets/plane/bomb.png'],['thug','assets/plane/thug.png'],['ball','assets/plane/ball.png'],['cue','assets/plane/cue.png'],['final','assets/plane/final.png'],['chiang','assets/plane/chiang.png'],['hirohito','assets/plane/hirohito.png'],['tank','assets/plane/tank.png'],['trump','assets/plane/trump.png'],['pro','assets/plane/pro.png'],['nuke','assets/plane/nuke.png'],['explosion','assets/plane/explosion.png'],['redarmy','assets/plane/redarmy.png'],['jet','assets/plane/jet.png']]
+[['zero','assets/plane/zero.png'],['nine','assets/plane/ninebot.png'],['soldier','assets/plane/soldier.png'],['bomb','assets/plane/bomb.png'],['thug','assets/plane/thug.png'],['ball','assets/plane/ball.png'],['cue','assets/plane/cue.png'],['final','assets/plane/final.png'],['tnt','assets/plane/tnt.png'],['chiang','assets/plane/chiang.png'],['hirohito','assets/plane/hirohito.png'],['tank','assets/plane/tank.png'],['trump','assets/plane/trump.png'],['pro','assets/plane/pro.png'],['nuke','assets/plane/nuke.png'],['explosion','assets/plane/explosion.png'],['redarmy','assets/plane/redarmy.png'],['jet','assets/plane/jet.png']]
  .forEach(([k,src])=>{ const im = new Image(); im.src = src; SPRITES[k] = im; });
 function planeWeaponInfo(){
  const v = currentVehicle();
@@ -1037,7 +1037,7 @@ function igniteTarget(t,b){
 function makePlaneBullet(ammoId,x,y,dmgMul,sizeMul){
   const base = ammoId==='flame' ? {w:28,h:40,speed:1.05,dmg:0.8}
              : ammoId==='snow' ? {w:32,h:32,speed:1.15,dmg:0}
-             : {w:44,h:66,speed:0.95,dmg:1.6};
+             : {w:50,h:56,speed:0.95,dmg:1.6};
   const b={ x,y, w:base.w*sizeMul, h:base.h*sizeMul, speed:player.bulletSpeed*base.speed, damage:base.dmg*dmgMul*player.damage, kind:ammoId, ammo:ammoId };
   if(ammoId==='tnt'){ b.aoe=62+(sizeMul>1.4?28:0); b.aoeDmg=b.damage*0.6; b.pierce=0; }
   else if(ammoId==='flame'){ b.burnDmg=0.6*dmgMul*player.damage; b.burnTime=180; b.aoe=0; }
@@ -1751,7 +1751,7 @@ for(const b of bullets){
     ctx.fillStyle='rgba(255,255,235,0.95)'; ctx.beginPath(); ctx.ellipse(b.x,b.y+b.h*0.08,b.w*0.2,b.h*0.3,0,0,Math.PI*2); ctx.fill();
     ctx.restore();
   } else if(b.ammo==='tnt'){
-    const im=SPRITES.final;
+    const im=SPRITES.tnt;
     ctx.save(); ctx.shadowColor='rgba(255,140,50,0.8)'; ctx.shadowBlur=18;
     if(im&&im.complete&&im.naturalWidth) ctx.drawImage(im,b.x-b.w/2,b.y-b.h/2,b.w,b.h);
     else { ctx.fillStyle='#ff6b4a'; ctx.beginPath(); ctx.arc(b.x,b.y,b.w/2,0,Math.PI*2); ctx.fill(); }
