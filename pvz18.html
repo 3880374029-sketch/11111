@@ -853,22 +853,27 @@ $("btnAgain").addEventListener("click", ()=>startLevel(level));
 $("btnLevels").addEventListener("click", ()=>{ state="menu"; buildLevelGrid(); $("#endOv").classList.add("hidden"); $("#menuOv").classList.remove("hidden"); $("#seedbar").style.display="none"; $("lvGrid").classList.remove("hidden"); $("btnPlay").classList.remove("hidden"); $("btnHelp").classList.remove("hidden"); });
 $("btnHome").addEventListener("click", ()=>{ state="menu"; $("#endOv").classList.add("hidden"); $("#menuOv").classList.remove("hidden"); $("#seedbar").style.display="none"; $("lvGrid").classList.add("hidden"); $("btnPlay").classList.remove("hidden"); $("btnHelp").classList.remove("hidden"); });
 
-// ================= 18+ 门禁 =================
+// ================= 18+ 门禁（最稳版：默认进游戏，18+ 仅作可关闭提示） =================
 (function gate(){
   const g = document.getElementById("gate");
   if (!g) return;
-  const KEY = "pvz18_gate_passed";   // 统一读写 key
-  const cb = g.querySelector("input[type=checkbox]");
-  const btn = g.querySelector("button");
-  // 之前通过过 → 直接隐藏
-  if (localStorage.getItem(KEY)==="1"){ g.classList.add("hidden"); return; }
-  btn.disabled = true;
-  cb.addEventListener("change", ()=>{ btn.disabled = !cb.checked; });
-  btn.addEventListener("click", ()=>{
-    if (!cb.checked) return;
-    g.classList.add("hidden");
-    try { localStorage.setItem(KEY,"1"); } catch(e){}
-  });
+  // 无论 localStorage 如何，默认都进入游戏；仅显示一个 18+ 提示条，可点关闭
+  const KEY = "pvz18_gate_passed";
+  g.classList.add("hidden");              // 默认隐藏门禁整屏
+  if (localStorage.getItem(KEY) !== "1"){
+    // 首次访问：弹一个可关闭的 18+ 提醒（不阻塞进入）
+    const d = document.createElement("div");
+    d.style.cssText = "position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:98;" +
+      "background:#0d0520;border:2px solid #ff2e93;border-radius:12px;padding:10px 18px;" +
+      "color:#ffd0ec;font-size:14px;font-weight:700;box-shadow:0 0 16px rgba(255,46,147,.5);display:flex;gap:12px;align-items:center";
+    d.innerHTML = '<span>🔞 18+ NSFW 成人内容</span>' +
+      '<button style="background:#ff2e93;border:none;color:#fff;font-weight:800;padding:4px 12px;border-radius:8px;cursor:pointer">我已满18</button>';
+    document.body.appendChild(d);
+    const close = ()=>{ d.remove(); try{localStorage.setItem(KEY,"1");}catch(e){} };
+    d.querySelector("button").addEventListener("click", close);
+    // 3秒后自动收起，绝不阻塞
+    setTimeout(close, 3000);
+  }
 })();
 
 // ================= 初始化 =================
