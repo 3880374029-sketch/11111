@@ -336,6 +336,11 @@ canvas {
   font-weight: 500;
 }
 .diff-btn:hover { background: rgba(255,220,190,0.04); }
+.diff-btn[data-diff="3"] { padding: 5px 14px; color: rgba(255,130,120,0.55); border-color: rgba(255,118,117,0.18); }
+.diff-btn[data-diff="3"].active { color: #ff8a80; border-color: rgba(255,118,117,0.45); background: rgba(255,118,117,0.08); box-shadow: 0 0 12px rgba(255,90,80,0.18); }
+.taunt-voice-label { cursor: pointer; user-select: none; }
+.taunt-voice-label input { accent-color: #ff8a80; cursor: pointer; }
+@media (max-width: 420px) { .diff-btn { padding: 5px 12px; font-size: 12px; } .diff-btn[data-diff="3"] { padding: 5px 10px; } }
 .diff-btn.active {
   border-color: rgba(249,215,140,0.15);
   color: #f9d78c;
@@ -621,9 +626,11 @@ canvas {
     <button class="diff-btn active" data-diff="0">✦ 简单</button>
     <button class="diff-btn" data-diff="1">✦ 普通</button>
     <button class="diff-btn" data-diff="2">✦ 困难</button>
+    <button class="diff-btn" data-diff="3">💀 地狱</button>
   </div>
   <div class="settings-row">
     <label>🎯 灵敏度 <input type="range" id="menuSensitivity" min="2" max="50" value="18"> <span id="menuSensVal">0.18</span></label>
+    <label class="taunt-voice-label" title="AI 嘲讽语音播报（文字嘲讽始终显示）"><input type="checkbox" id="tauntVoice" checked> 🔊 AI 嘲讽语音</label>
     <span class="gp-status" id="menuGamepadStatus">🎮 —</span>
   </div>
   <button class="start-btn" id="startBtn">✦ 开始战斗</button>
@@ -772,6 +779,8 @@ rapidFire:false,rapidTimer:0,weaponTier:0,nukeCooldown:0,vx:0,vy:0,duelDashCd:0,
 let bullets=[], enemyBullets=[], enemies=[], particles=[], floatingTexts=[], powerups=[], stars=[], boss=null, bossActive=false;
 let fx=[], nukeFx=[], strikePlanes=[], strikeBombs=[], allies=[], friendlyShots=[], bossHelper=null, redArmyTimer=300, flashAlpha=0;
 let aiWing=null, duelAI=null, duel=null; // AI 系统：僚机 / 人机对决
+let taunt={speaker:'',text:'',t:0,life:1}, tauntCd=0, tauntVoiceOn=true;
+try{ const tv=document.getElementById('tauntVoice'); if(tv){ tauntVoiceOn=tv.checked!==false; tv.addEventListener('change',()=>{ tauntVoiceOn=!!tv.checked; if(!tauntVoiceOn){ if(window.speechSynthesis) window.speechSynthesis.cancel(); } }); } }catch(e){}
 let totalKills=0, level=1, exp=0, expToNext=250;
 
 // ---------- 手柄 ----------
@@ -819,7 +828,17 @@ const DIFFICULTIES = [
 { name:'简单', multiplier:0.6 },
 { name:'普通', multiplier:1.0 },
 { name:'困难', multiplier:1.6 },
+{ name:'地狱', multiplier:2.2 },
 ];
+// ---------- AI 难度等级（随难度按钮 简单/普通/困难/地狱 切换） ----------
+const AI_LEVELS = [
+{ name:'新兵', speed:1.9, fireCd:24, lead:4,  dashCd:240, dodgeWin:40, hp:140, dmg:6,  ringCd:150, ringN:6,  triple:5, bulletSpd:2.8 },
+{ name:'老兵', speed:2.8, fireCd:15, lead:10, dashCd:150, dodgeWin:52, hp:200, dmg:9,  ringCd:120, ringN:8,  triple:4, bulletSpd:3.2 },
+{ name:'王牌', speed:3.6, fireCd:11, lead:14, dashCd:100, dodgeWin:64, hp:260, dmg:12, ringCd:96,  ringN:10, triple:3, bulletSpd:3.6 },
+{ name:'恶魔', speed:4.4, fireCd:8,  lead:17, dashCd:70,  dodgeWin:74, hp:320, dmg:15, ringCd:78,  ringN:12, triple:2, bulletSpd:4.0 },
+];
+function aiLevelIdx(){ return Math.min(AI_LEVELS.length-1, Math.max(0, diffIndex)); }
+function aiCfg(){ return AI_LEVELS[aiLevelIdx()]; }
 
 // ---------- 飞机模式：可选座驾 ----------
 // 每个角色特点不同：
@@ -924,11 +943,12 @@ const isPlaneBoss = MODES[modeIndex].id==='planeBoss';
 if(isPlaneBoss){
   // 飞机Boss：蒋介石坐镇，会召唤天皇辅助 / 日本鬼子小兵 / 坦克，时不时有红军援军来帮玩家
   const size=112;
-  const hpBase=Math.floor(70+diff*35+wave*25);
+  const hpBase=Math.floor(70+diff*35+wave*25+aiLevelIdx()*10);
   boss={ x:W/2,y:-size,w:size,h:size*1.12,speed:0.6+diff*0.15, hp:hpBase,maxHp:hpBase,color:'#c0392b', shootTimer:0,shootInterval:Math.max(20,35-diff*3), moveTimer:0,targetX:W/2, score:300+Math.floor(diff*120), entered:false, phase:1, enrageThreshold:0.4, kind:'chiang', name:'蒋介石', minionTimer:150, hiroTimer:240, tankTimer:300, burn:0, knockV:0, ai:true, dashCd:0, invuln:0, dashFx:0, burstTimer:110, aiT:0 };
   bossActive=true; bossHelper=null;
   emitFloatingText(W/2,90,'⚠️ 蒋介石 BOSS 来袭!','#ff7675',34);
-  emitFloatingText(W/2,132,'🤖 AI 已接管：预判走位 · 闪现 · 弹幕协同 · 天皇/坦克/小兵助阵','#74b9ff',18);
+  emitFloatingText(W/2,132,'🤖 AI('+aiCfg().name+')已接管：预判走位 · 闪现 · 弹幕协同 · 天皇/坦克/小兵助阵','#74b9ff',18);
+  showTaunt('🤖 蒋介石','spawn',{force:true,life:170});
   playExplode(0.3);
   return;
 }
@@ -965,8 +985,8 @@ player.x=W/2; player.y=H-80; player.invincible=60; player.shootCooldown=0;
 player.damage=1; player.bulletSpeed=8; player.bulletSize=4; player.extraBullets=0;
 player.shieldHP=0; player.maxShieldHP=0; player.skillCooldown=0; player.skillActive=false; player.skillTimer=0;
 player.skillType='slow'; player.rapidFire=false; player.rapidTimer=0; player.shootInterval=8; player.speed=minModeIsPlane()?currentVehicle().speed:4.5; player.weaponTier=0; player.nukeCooldown=0; player.vx=0; player.vy=0; player.duelDashCd=0;
-aiWing=null; duelAI=null; duel=null;
-if(MODES[modeIndex].id==='plane'){ aiWing=makeWingman(); aiWing.x=clamp(player.x-70,44,W-44); aiWing.y=clamp(player.y-40,60,H-40); }
+aiWing=null; duelAI=null; duel=null; taunt={speaker:'',text:'',t:0,life:1}; tauntCd=0;
+if(MODES[modeIndex].id==='plane'){ aiWing=makeWingman(); aiWing.x=clamp(player.x-70,44,W-44); aiWing.y=clamp(player.y-40,60,H-40); showTaunt('🤖 僚机','wing',{force:true,life:150,cd:120}); }
 else if(MODES[modeIndex].id==='planeDuel'){ duelReset(); }
 currentCfg=cfg;
 try{ const gh=document.querySelector?document.querySelector('#gameoverPanel h1'):null; if(gh) gh.textContent='✦ 坠毁'; }catch(e){}
@@ -987,7 +1007,7 @@ if(weaponInfo){
   if(minModeIsPlane() && gameState!==STATE.MENU){
     if(isDuelMode()){
       const dk = (duel&&duel.dashCd>0) ? ('⚡'+Math.ceil(duel.dashCd/60)+'s') : '⚡就绪(空格)';
-      w = planeWeaponInfo() + ' · 人机对决 · ' + dk;
+      w = planeWeaponInfo() + ' · 人机对决['+aiCfg().name+'] · ' + dk;
     } else {
       const nk = player.nukeCooldown>0 ? ('☢'+Math.ceil(player.nukeCooldown/60)+'s') : '☢就绪(空格)';
       w = planeWeaponInfo() + ' · ' + nk;
@@ -1169,7 +1189,7 @@ function aoeBlast(x,y,radius,dmg){
   // 人机对决：范围爆炸同样伤害 AI 对手
   if(isDuelMode() && duelAI && duel && !duel.over && Math.hypot(duelAI.x-x,duelAI.y-y)<=radius+duelAI.w/2){
     if(duelAI.invuln<=0){
-      const dd=dmg*(duel.aiDmgMult||8); duelAI.hp-=dd; duel.hits++; score+=Math.round(dd*2); playHit();
+      const dd=dmg*(duel.aiDmgMult||8); duelAI.hp-=dd; duel.hits++; score+=Math.round(dd*2); playHit(); if(Math.random()<0.25) showTaunt('🤖 AI 对手','duelHitAI');
       if(duelAI.hp<=0) duelEnd(true);
     }
   }
@@ -1224,6 +1244,41 @@ function fireNuke(){
 //  AI 系统（本地前端 AI：每帧决策 ≈16ms 反应）
 //  ① 飞机经典：AI 僚机护航   ② 飞机Boss：AI 接管蒋介石   ③ 新玩法「AI 对战」1v1 人机对决
 // ================================================================
+// ---------- AI 嘲讽系统（文字气泡 + 可选语音播报） ----------
+const TAUNTS = {
+  spawn:['又见面了，这次我可不会手下留情。','你的套路，AI 已经学会了。','准备好被支配了吗？'],
+  dodge:['就这？弹道我看得清清楚楚。','闪现！你打得到我吗？','太慢了，像慢动作。','菜就多练。','预判？我预判了你的预判。'],
+  bossHit:['有点意思，但还不够。','刮痧呢？','这一下我记下了。','别得意，只是让让你。'],
+  summon:['小的们，上！','天皇，助我一臂之力！','坦克开路，碾碎他！','日本鬼子，给我冲！'],
+  enrage:['不装了，我摊牌了！','彻底惹怒我了！','接下来可别哭。'],
+  bossDead:['算你狠……下一任会替我报仇的！','我还会回来的！','这次算你赢了。'],
+  duelStart:['就你？也配和AI打？','三秒之内解决你。','让AI教教你什么叫反应速度。','准备好被零封了吗？'],
+  duelDodge:['打不中，气不气？','这就是AI的反应，学着点。','你连我的影子都摸不到。','就这准头？','闪现！继续刮痧吧。'],
+  duelHitAI:['刮痧呢？','有点痛……但还不够。','别得意，只是让让你。','就这伤害？给我挠痒痒呢？'],
+  duelHitPlayer:['疼吗？这才刚开始。','血条在哭泣哦～','躲都不会躲？','不错，成功激怒我了——才怪。','你走位像在逛花园。'],
+  duelWin:['就这水平也敢挑战AI？回家再练十年吧！','太弱了，我还没热身呢。','GG，下次记得多带点血。','菜，是原罪。'],
+  duelLose:['……居然赢了？一定是网络卡了！','哼，算你走运，再来一局！','AI只是让着你而已！','别高兴太早，下把我就认真了。'],
+  wing:['僚机就位，你专心躲弹！','导弹已锁定，背后交给我。','这发我帮你挡了！','跟着我的节奏，稳。']
+};
+function pickTaunt(k){ const a=TAUNTS[k]||[]; return a.length? a[Math.floor(Math.random()*a.length)] : ''; }
+function speakTaunt(text){
+  try{
+    if(!tauntVoiceOn || !window.speechSynthesis || typeof SpeechSynthesisUtterance==='undefined') return;
+    const clean = String(text).replace(/[～~]/g,'').replace(/AI/g,'A I').replace(/GG/g,'G G');
+    const u = new SpeechSynthesisUtterance(clean); u.lang='zh-CN'; u.rate=1.12; u.pitch=0.78; u.volume=0.95;
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function showTaunt(speaker,keyOrText,opts){
+  opts=opts||{};
+  if(tauntCd>0 && !opts.force) return false;
+  const text = TAUNTS[keyOrText] ? pickTaunt(keyOrText) : keyOrText;
+  if(!text) return false;
+  taunt={speaker,text,t:opts.life||168,life:opts.life||168};
+  tauntCd=opts.cd||150;
+  if(opts.voice!==false) speakTaunt(text);
+  return true;
+}
 function bossTakeDamage(d){
   if(!boss||!bossActive) return 0;
   if(boss.invuln>0) return 0;        // AI 闪现无敌帧
@@ -1232,7 +1287,8 @@ function bossTakeDamage(d){
 }
 // ---------- ① 飞机经典：AI 僚机 ----------
 function makeWingman(){
-  return { x:clamp(player.x-70,44,W-44), y:clamp(player.y-40,60,H-40), w:52,h:52, hp:6, maxHp:6, invuln:60, fireCd:16, burstCd:70, tripleCd:50, down:0, t:0, intercepted:0 };
+  const hp=6+aiLevelIdx()*2;
+  return { x:clamp(player.x-70,44,W-44), y:clamp(player.y-40,60,H-40), w:52,h:52, hp:hp, maxHp:hp, invuln:60, fireCd:16, burstCd:70, tripleCd:50, down:0, t:0, intercepted:0 };
 }
 function wingmanHit(d){
   const w=aiWing; if(!w||w.down>0||w.invuln>0) return;
@@ -1241,6 +1297,7 @@ function wingmanHit(d){
 }
 function updateWingman(diff){
   const w=aiWing; if(!w) return;
+  const wl=aiLevelIdx(); const wlv=AI_LEVELS[wl];
   w.t++;
   if(w.down>0){
     w.down--;
@@ -1262,7 +1319,8 @@ function updateWingman(diff){
     if(cost<bestCost){ bestCost=cost; bestX=cx; }
   }
   const ax=bestX, ay=clamp(py-54, 84, H-60);
-  w.x+=clamp(ax-w.x,-6.4,6.4); w.y+=clamp(ay-w.y,-5.4,5.4);
+  const wsp=5.4+wl*0.55;
+  w.x+=clamp(ax-w.x,-wsp,wsp); w.y+=clamp(ay-w.y,-wsp*0.85,wsp*0.85);
   w.x=clamp(w.x,30,W-30); w.y=clamp(w.y,64,H-40);
   // 索敌：优先 Boss，其次天皇/坦克/小兵/普通敌人
   let target=null, bd=1e9;
@@ -1272,36 +1330,38 @@ function updateWingman(diff){
   // 机炮
   w.fireCd--;
   if(w.fireCd<=0){
-    w.fireCd=9;
+    w.fireCd=Math.max(5, 10-wl);
     if(target){
-      const ang=Math.atan2(target.y-w.y, target.x-w.x); const spd=9.4;
-      friendlyShots.push({ x:w.x, y:w.y-8, vx:Math.cos(ang)*spd, vy:Math.sin(ang)*spd, damage:1.1+player.damage*0.35+level*0.08, life:100, color:'#4dd0ff' });
+      const ang=Math.atan2(target.y-w.y, target.x-w.x); const spd=9.4+wl*0.4;
+      friendlyShots.push({ x:w.x, y:w.y-8, vx:Math.cos(ang)*spd, vy:Math.sin(ang)*spd, damage:1.1+wl*0.35+player.damage*0.35+level*0.08, life:100, color:'#4dd0ff' });
       if(Math.random()<0.3) playShoot();
     }
   }
   // 追踪小导弹（范围爆炸）
   w.burstCd--;
   if(w.burstCd<=0 && target){
-    w.burstCd=96;
-    const ang=Math.atan2(target.y-w.y, target.x-w.x); const spd=6.6;
-    friendlyShots.push({ x:w.x+12, y:w.y, vx:Math.cos(ang)*spd, vy:Math.sin(ang)*spd, damage:2.2+player.damage*0.6+level*0.12, life:140, color:'#ffd166', aoe:54, aoeDmg:1.3+level*0.05 });
+    w.burstCd=Math.max(56, 112-wl*15);
+    const ang=Math.atan2(target.y-w.y, target.x-w.x); const spd=6.6+wl*0.35;
+    friendlyShots.push({ x:w.x+12, y:w.y, vx:Math.cos(ang)*spd, vy:Math.sin(ang)*spd, damage:2.2+wl*0.65+player.damage*0.6+level*0.12, life:140, color:'#ffd166', aoe:54, aoeDmg:1.3+wl*0.25+level*0.05 });
     emitExplosion(w.x+12,w.y,'#ffd166',4,1.6);
   }
   // 点防御：拦截最威胁玩家的一发敌弹
   w.tripleCd--;
   if(w.tripleCd<=0){
-    w.tripleCd=72;
+    w.tripleCd=Math.max(42, 84-wl*12);
     let bi=-1, bdist=1e9;
     for(let i=0;i<enemyBullets.length;i++){ const b=enemyBullets[i]; const d=Math.hypot(b.x-px,b.y-py); if(d<190 && d<bdist && b.y>w.y-80){ bdist=d; bi=i; } }
-    if(bi>=0){ const b=enemyBullets[bi]; emitExplosion(b.x,b.y,'#4dd0ff',6,2); enemyBullets.splice(bi,1); w.intercepted++; }
+    if(bi>=0){ const b=enemyBullets[bi]; emitExplosion(b.x,b.y,'#4dd0ff',6,2); enemyBullets.splice(bi,1); w.intercepted++; if(Math.random()<0.5) showTaunt('🤖 僚机','wing'); }
   }
 }
 // ---------- ③ 新玩法「AI 对战」：1v1 人机对决 ----------
 function duelReset(){
   const diff=DIFFICULTIES[diffIndex].multiplier;
-  const hp=Math.round(170+diff*60);
-  duel={ playerHP:100, playerMaxHP:100, dashCd:0, hits:0, over:false, aiDmgMult:8, aiBulletDmg:Math.round(7+diff*2.5) };
-  duelAI={ x:W/2, y:130, w:64, h:64, hp:hp, maxHp:hp, fireCd:24, ringCd:70, dashCd:0, invuln:0, stun:0, burn:0, burnTick:30, burnDmg:0, dashFx:0, t:0, label:'AI 对手' };
+  const lv=aiCfg();
+  const hp=Math.round(lv.hp + diff*30);
+  duel={ playerHP:100, playerMaxHP:100, dashCd:0, hits:0, over:false, aiDmgMult:8, aiBulletDmg:lv.dmg };
+  duelAI={ x:W/2, y:130, w:64, h:64, hp:hp, maxHp:hp, fireCd:Math.min(18,lv.fireCd), ringCd:Math.round(lv.ringCd*0.55), dashCd:0, invuln:0, stun:0, burn:0, burnTick:30, burnDmg:0, dashFx:0, t:0, label:'AI 对手' };
+  showTaunt('🤖 AI 对手','duelStart',{force:true,life:175});
 }
 function duelPlayerDash(){
   if(!isDuelMode()||gameState!==STATE.PLAYING||!duel) return;
@@ -1318,13 +1378,14 @@ function duelPlayerHit(dmg){
   if(player.shieldHP>0){ player.shieldHP--; player.invincible=24; emitExplosion(player.x,player.y,'#00d2d3',12,3); playHit(); updateUI(); return; }
   duel.playerHP=Math.max(0,duel.playerHP-dmg);
   player.invincible=34; screenShake=Math.max(screenShake,8); playHit(); emitExplosion(player.x,player.y,'#ff6b6b',12,3.5);
-  if(duel.playerHP<=0) duelEnd(false);
+  if(duel.playerHP<=0) duelEnd(false); else showTaunt('🤖 AI 对手','duelHitPlayer');
 }
 function duelEnd(win){
   if(!duel||duel.over) return;
   duel.over=true;
   if(win){ score+=1500; if(duelAI){ emitExplosion(duelAI.x,duelAI.y,'#ffd166',30,7); addFx(duelAI.x,duelAI.y,2.2); } playExplode(0.3); emitFloatingText(W/2,H/2-120,'🏆 你击败了 AI 对手!','#ffeaa7',36); }
   kills=duel.hits; wave=1; if(duel.hits>maxCombo) maxCombo=duel.hits;
+  showTaunt('🤖 AI 对手', win?'duelLose':'duelWin',{force:true,life:230});
   gameOver();
   try{
     const h=document.querySelector?document.querySelector('#gameoverPanel h1'):null; if(h) h.textContent = win?'🏆 胜利！':'✦ 被击败';
@@ -1336,6 +1397,7 @@ function duelEnd(win){
 function updateDuel(diff){
   const ai=duelAI; if(!ai||!duel) return;
   if(duel.over) return;
+  const lv=aiCfg();
   ai.t++;
   // 灼烧
   if(ai.burn>0){
@@ -1361,7 +1423,7 @@ function updateDuel(diff){
       if(ai.invuln>0){ emitFloatingText(ai.x,ai.y-46,'MISS','#74b9ff',18); used=true; }
       else {
         let dmg=b.damage*mult;
-        ai.hp-=dmg; duel.hits++; score+=Math.round(dmg*2); playHit(); emitExplosion(b.x,b.y,'#4dd0ff',6,2.4);
+        ai.hp-=dmg; duel.hits++; score+=Math.round(dmg*2); playHit(); emitExplosion(b.x,b.y,'#4dd0ff',6,2.4); if(Math.random()<0.25) showTaunt('🤖 AI 对手','duelHitAI');
         if(b.ammo==='flame'){ ai.burn=180; ai.burnDmg=Math.max(ai.burnDmg||0,b.burnDmg*mult); if(!ai.burnTick||ai.burnTick<=0) ai.burnTick=30; }
         const aoeDmg=b.aoeDmg!==undefined?b.aoeDmg:b.damage*0.6;
         if(b.aoe) aoeBlast(b.x,b.y,b.aoe,aoeDmg);
@@ -1383,9 +1445,9 @@ function updateDuel(diff){
         let cost=Math.hypot(cx-ai.x,cy-ai.y)*0.03;
         for(let i=0;i<bullets.length;i++){
           const b=bullets[i]; const vx=b.vx||0, vy=b.vy||b.speed||8; if(vy<=0) continue;
-          for(let t=2;t<=16;t+=3){
+          for(let t=2;t<=20;t+=2){
             const bx=b.x+vx*t, by=b.y-vy*t;
-            if(by>cy-52 && by<cy+52){ const dx=Math.abs(cx-bx); const rr=(b.aoe?b.aoe*0.6:0)+b.w*0.5+ai.w*0.34; if(dx<rr) cost+=(rr-dx)*(b.aoe?4.6:2.8); }
+            if(by>cy-lv.dodgeWin && by<cy+lv.dodgeWin){ const dx=Math.abs(cx-bx); const rr=(b.aoe?b.aoe*0.6:0)+b.w*0.5+ai.w*0.34; if(dx<rr) cost+=(rr-dx)*(b.aoe?4.6:2.8); }
           }
         }
         const align=Math.abs(cx-player.x);
@@ -1401,12 +1463,13 @@ function updateDuel(diff){
     for(let i=0;i<bullets.length;i++){ const b=bullets[i]; const vx=b.vx||0, vy=b.vy||b.speed||8; if(vy<=0) continue; const t=(b.y-ai.y)/vy; if(t<0||t>20) continue; const bx=b.x+vx*t; const rr=(b.aoe?b.aoe*0.6:0)+b.w*0.5+ai.w*0.34; if(Math.abs(ai.x-bx)<rr) danger+=rr-Math.abs(ai.x-bx)+8; }
     if(danger>9 && ai.dashCd<=0){
       ai.x=clamp(bestX,ai.w/2,W-ai.w/2); ai.y=clamp(bestY,84,340);
-      ai.dashCd=140; ai.invuln=24; ai.dashFx=18;
+      ai.dashCd=lv.dashCd; ai.invuln=24; ai.dashFx=18;
       emitExplosion(ai.x,ai.y,'#74b9ff',10,3);
       if(!ai.lastDashT||ai.t-ai.lastDashT>180){ ai.lastDashT=ai.t; emitFloatingText(ai.x,ai.y-50,'🤖 AI 闪现!','#74b9ff',20); }
+      showTaunt('🤖 AI 对手','duelDodge');
       playExplode(0.6);
     } else {
-      const sp=2.35+diff*0.3;
+      const sp=lv.speed;
       ai.x+=clamp(bestX-ai.x,-sp,sp); ai.y+=clamp(bestY-ai.y,-sp*0.8,sp*0.8);
     }
     if(ai.dashCd>0) ai.dashCd--;
@@ -1416,19 +1479,19 @@ function updateDuel(diff){
   if(ai.stun<=0){
     ai.fireCd--;
     if(ai.fireCd<=0){
-      ai.fireCd=Math.max(9,16-Math.floor(diff*2));
-      const lead=10;
+      ai.fireCd=Math.max(6,lv.fireCd);
+      const lead=lv.lead;
       const tx=player.x+(player.vx||0)*lead, ty=player.y+(player.vy||0)*lead;
       const base=Math.atan2(ty-ai.y, tx-ai.x);
-      const spd=3.1+diff*0.35;
-      if(ai.t%4===0){ for(let k=-1;k<=1;k++){ const a=base+k*0.17; enemyBullets.push({x:ai.x,y:ai.y+ai.h*0.3,w:9,h:9,speed:spd,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,duelAI:true}); } }
+      const spd=lv.bulletSpd+diff*0.15;
+      if(ai.t%lv.triple===0){ for(let k=-1;k<=1;k++){ const a=base+k*0.17; enemyBullets.push({x:ai.x,y:ai.y+ai.h*0.3,w:9,h:9,speed:spd,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,duelAI:true}); } }
       else enemyBullets.push({x:ai.x,y:ai.y+ai.h*0.3,w:9,h:9,speed:spd,vx:Math.cos(base)*spd,vy:Math.sin(base)*spd,duelAI:true});
       if(Math.random()<0.35) playShoot();
     }
     ai.ringCd--;
     if(ai.ringCd<=0){
-      ai.ringCd=Math.max(120,190-Math.floor(diff*25));
-      const n=8, spd=2.2+diff*0.25;
+      ai.ringCd=lv.ringCd;
+      const n=lv.ringN, spd=2.0+diff*0.25+aiLevelIdx()*0.15;
       for(let k=0;k<n;k++){ const a=(Math.PI*2/n)*k+ai.t*0.05; enemyBullets.push({x:ai.x,y:ai.y,w:8,h:8,speed:spd,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,duelAI:true}); }
     }
   }
@@ -1564,7 +1627,7 @@ gameoverPanel.classList.add('show');
 // 云端成绩上报（仅在登录且优于历史成绩时写入；失败不影响游戏）
 try{
  if(window.Auth && Auth.isReady()){
-  Auth.saveRecord('survivor', MODES[modeIndex].id, ['easy','normal','hard'][diffIndex] || 'normal', {score:score, wave:wave, kills:kills, survived_seconds:Math.floor(gameTime/60)}).catch(()=>{});
+  Auth.saveRecord('survivor', MODES[modeIndex].id, ['easy','normal','hard','insane'][diffIndex] || 'normal', {score:score, wave:wave, kills:kills, survived_seconds:Math.floor(gameTime/60)}).catch(()=>{});
  }
 }catch(e){}
 }
@@ -1850,7 +1913,9 @@ if(!b.entered){
     if(b.dashCd>0) b.dashCd--;
     if(b.invuln>0) b.invuln--;
     if(b.dashFx>0) b.dashFx--;
+    const lv=aiCfg(); const lvIdx=aiLevelIdx();
     const enraged = b.hp/b.maxHp < b.enrageThreshold;
+    if(enraged && !b.enragedTaunt){ b.enragedTaunt=true; showTaunt('🤖 蒋介石','enrage',{force:true}); }
     // 找最安全落点
     let bestX=b.x, bestCost=1e9;
     for(let cx=b.w/2+8; cx<=W-b.w/2-8; cx+=14){
@@ -1876,37 +1941,38 @@ if(!b.entered){
     }
     // 闪现（带无敌帧）
     if(curDanger>10 && b.dashCd<=0){
-      const fromX=b.x; b.x=bestX; b.dashCd=enraged?95:150; b.invuln=22; b.dashFx=20;
+      const fromX=b.x; b.x=bestX; b.dashCd=Math.round(lv.dashCd*(enraged?0.62:1)); b.invuln=22; b.dashFx=20;
       emitExplosion(fromX,b.y,'#74b9ff',8,3); emitExplosion(b.x,b.y,'#ff7675',10,3);
       emitFloatingText(b.x,b.y-70,'⚡ 蒋介石：AI 闪现!','#74b9ff',20);
+      showTaunt('🤖 蒋介石','dodge');
       playExplode(0.7);
     } else if(Math.abs(bestX-b.x)>3){
-      b.x+=Math.sign(bestX-b.x)*Math.min(Math.abs(bestX-b.x),(0.95+diff*0.12)*(enraged?1.35:1)*slowB);
+      b.x+=Math.sign(bestX-b.x)*Math.min(Math.abs(bestX-b.x),(0.8+lv.speed*0.2)*(0.85+diff*0.08)*(enraged?1.35:1)*slowB);
     }
     b.x=clamp(b.x,b.w/2,W-b.w/2);
     // 预判玩家走位后扇形射击（狂暴时额外侧射）
     b.shootTimer-=slowB*(enraged?1.25:1);
     if(b.shootTimer<=0){
-      b.shootTimer=Math.max(13,26-diff*2.5-(enraged?5:0));
+      b.shootTimer=Math.max(8, 26-diff*2.5-lvIdx*4-(enraged?5:0));
       const pvx=(typeof player.vx==='number'?player.vx:0);
       const aimX=player.x+pvx*12;
       const baseAng=Math.atan2(player.y-b.y,aimX-b.x);
-      const count=enraged?5:(b.aiT%3===0?4:3);
-      const spd=2.05+diff*0.32;
+      const count=(enraged?5:(b.aiT%3===0?4:3))+(lvIdx>=2?1:0);
+      const spd=2.05+diff*0.32+lvIdx*0.14;
       for(let k=0;k<count;k++){ const angle=baseAng+(k-(count-1)/2)*0.24; enemyBullets.push({x:b.x,y:b.y+b.h/2,w:8,h:8,speed:spd,vx:Math.cos(angle)*spd,vy:Math.sin(angle)*spd}); }
-      if(enraged){ for(const sg of [-1,1]){ const a=baseAng+sg*0.9; enemyBullets.push({x:b.x,y:b.y+b.h/2,w:7,h:7,speed:spd*0.9,vx:Math.cos(a)*spd*0.9,vy:Math.sin(a)*spd*0.9}); } }
+      if(enraged || lvIdx>=2){ for(const sg of (lvIdx>=3?[-1.35,-0.9,0.9,1.35]:[-1,1])){ const a=baseAng+sg*0.9; enemyBullets.push({x:b.x,y:b.y+b.h/2,w:7,h:7,speed:spd*0.9,vx:Math.cos(a)*spd*0.9,vy:Math.sin(a)*spd*0.9}); } }
     }
     // 环形弹幕（AI 节奏大招）
     b.burstTimer=(b.burstTimer===undefined?120:b.burstTimer)-slowB;
     if(b.burstTimer<=0){
-      b.burstTimer=enraged?95:150;
-      const n=enraged?14:10, spd=1.65+diff*0.2;
+      b.burstTimer=Math.max(52, 150-lvIdx*24-(enraged?42:0)-Math.max(0,diff-1)*10);
+      const n=(enraged?14:10)+lvIdx*2, spd=1.65+diff*0.2+lvIdx*0.12;
       for(let k=0;k<n;k++){ const a=(Math.PI*2/n)*k+b.aiT*0.03; enemyBullets.push({x:b.x,y:b.y+10,w:8,h:8,speed:spd,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd}); }
       if(Math.random()<0.5) playShoot();
     }
     // 自适应召唤：场上没小兵时更快补兵，天皇倒下后更快重召
-    if(enemies.filter(e=>e.kind==='jap').length===0) b.minionTimer=Math.min(b.minionTimer,42);
-    if(!bossHelper) b.hiroTimer=Math.min(b.hiroTimer,150);
+    if(enemies.filter(e=>e.kind==='jap').length===0) b.minionTimer=Math.min(b.minionTimer,Math.max(22,52-lvIdx*8));
+    if(!bossHelper) b.hiroTimer=Math.min(b.hiroTimer,Math.max(80,165-lvIdx*25));
   } else {
     b.moveTimer++;
     if(b.moveTimer%90===0) b.targetX=rand(70,W-70);
@@ -1935,18 +2001,18 @@ if(!b.entered){
       const japCount=enemies.filter(e=>e.kind==='jap').length;
       const n=Math.min(2,6-japCount);
       for(let k=0;k<n;k++) spawnMinion('jap', b.x+(k===0?-1:1)*rand(70,160));
-      if(n>0) emitFloatingText(b.x, b.y+b.h/2+26, '👺 日本鬼子 小兵出击!', '#ffb8b8', 20);
+      if(n>0){ emitFloatingText(b.x, b.y+b.h/2+26, '👺 日本鬼子 小兵出击!', '#ffb8b8', 20); showTaunt('🤖 蒋介石','summon'); }
     }
     // 坦克（Boss 方用坦克；玩家用飞机轰炸，TNT/空投为小范围伤害）
     b.tankTimer-=slowB;
     if(b.tankTimer<=0){
       b.tankTimer=Math.max(280,480-diff*40);
       const tanks=enemies.filter(e=>e.kind==='tank').length;
-      if(tanks<2){ spawnMinion('tank', rand(80,W-80)); emitFloatingText(W/2, 210, '🛡 坦克出动! 用 TNT 炸弹轰炸它', '#ffd166', 22); }
+      if(tanks<2){ spawnMinion('tank', rand(80,W-80)); emitFloatingText(W/2, 210, '🛡 坦克出动! 用 TNT 炸弹轰炸它', '#ffd166', 22); showTaunt('🤖 蒋介石','summon'); }
     }
     // 召唤天皇辅助（同一时间最多一位，被击退后隔一段时间再召唤）
     b.hiroTimer-=slowB;
-    if(!bossHelper && b.hiroTimer<=0){ b.hiroTimer=Math.max(460,700-diff*40); spawnHirohito(b); }
+    if(!bossHelper && b.hiroTimer<=0){ b.hiroTimer=Math.max(460,700-diff*40); spawnHirohito(b); showTaunt('🤖 蒋介石','summon'); }
   }
 }
 if(player.invincible<=0&&b.entered){ if(rectCollide(player,b)) playerHit(); }
@@ -1955,6 +2021,7 @@ if(b.hp<=0){
   emitExplosion(b.x,b.y,b.color,36,10); addFx(b.x,b.y,3.2);
   score+=b.score; addExp(b.score); kills+=5; comboCount+=5; if(comboCount>maxCombo) maxCombo=comboCount;
   emitFloatingText(b.x,b.y-30, wasPlane?`👑 蒋介石 被击败! +${b.score}`:`👑 BOSS 击败! +${b.score}`,'#ffeaa7',wasPlane?34:36);
+  if(wasPlane) showTaunt('🤖 蒋介石','bossDead',{force:true,life:200});
   playExplode(0.3);
   bossActive=false; boss=null; screenShake=15; updateUI(); updateExpBar();
   for(let i=0;i<4;i++) spawnPowerup(b.x+rand(-50,50), b.y+rand(-30,30),cfg);
@@ -2002,6 +2069,7 @@ if(rectCollide(b,boss)){
   if(boss.invuln>0){ emitExplosion(b.x,b.y,'#74b9ff',4,2); }
   else {
     boss.hp-=b.damage*(bossHelper?0.7:1); playHit(); emitExplosion(b.x,b.y,'#e17055',8,2);
+    if(Math.random()<0.22) showTaunt('🤖 蒋介石','bossHit');
     if(b.ammo==='flame') igniteTarget(boss,b);
     if(b.aoe) aoeBlast(b.x,b.y,b.aoe,bAoeDmg);
   }
@@ -2029,6 +2097,7 @@ updateUI(); updateExpBar();
 }
 
 function updateParticles(){
+if(taunt.t>0) taunt.t--; if(tauntCd>0) tauntCd--;
 for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.x+=p.vx; p.y+=p.vy; p.vy+=p.gravity||0; p.vx*=0.99; p.vy*=0.99; p.life-=p.decay; if(p.life<=0) particles.splice(i,1); }
 if(particles.length>320) particles.splice(0,particles.length-320);
 }
@@ -2113,7 +2182,7 @@ if(bossActive&&boss){
     const barW=170,barH=9,barX=b.x-barW/2,barY=cy-b.h*0.56-28;
     ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(barX,barY,barW,barH);
     ctx.fillStyle=pct<0.3?'#ff6b6b':'#c0392b'; ctx.fillRect(barX,barY,barW*Math.max(0,pct),barH);
-    ctx.fillStyle='#ffe0d0'; ctx.font='bold 14px Arial'; ctx.textAlign='center'; ctx.fillText('🤖 蒋介石 BOSS · AI 接管',b.x,barY-10); if(b.dashFx>0){ ctx.strokeStyle='rgba(116,185,255,'+(0.25+0.6*b.dashFx/20)+')'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(b.x,cy,b.w*0.68,0,Math.PI*2); ctx.stroke(); }
+    ctx.fillStyle='#ffe0d0'; ctx.font='bold 14px Arial'; ctx.textAlign='center'; ctx.fillText('🤖 蒋介石 BOSS · AI('+aiCfg().name+')接管',b.x,barY-10); if(b.dashFx>0){ ctx.strokeStyle='rgba(116,185,255,'+(0.25+0.6*b.dashFx/20)+')'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(b.x,cy,b.w*0.68,0,Math.PI*2); ctx.stroke(); }
     if(pct<0.4){ ctx.fillStyle='rgba(255,50,50,'+(0.12+0.06*Math.sin(frame*0.2))+')'; ctx.beginPath(); ctx.arc(b.x,cy,b.w*0.64,0,Math.PI*2); ctx.fill(); }
   } else {
     ctx.shadowColor=b.color+'80'; ctx.shadowBlur=40; ctx.fillStyle=b.color; ctx.beginPath(); ctx.arc(b.x,b.y,b.w/2,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(b.x-20,b.y-10,10,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+20,b.y-10,10,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#e74c3c'; ctx.beginPath(); ctx.arc(b.x-22,b.y-6,5,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+18,b.y-6,5,0,Math.PI*2); ctx.fill(); const barW=140,barH=8,barX=b.x-barW/2,barY=b.y-b.h/2-24; ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(barX,barY,barW,barH); ctx.fillStyle=pct<0.3?'#ff6b6b':'#e17055'; ctx.fillRect(barX,barY,barW*pct,barH); ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.fillText('👑 BOSS',b.x,barY-8); if(pct<0.4){ ctx.fillStyle='rgba(255,50,50,0.15)'; ctx.beginPath(); ctx.arc(b.x,b.y,b.w/2+6,0,Math.PI*2); ctx.fill(); } if(b.burn>0){ ctx.fillStyle='rgba(255,120,30,0.2)'; ctx.beginPath(); ctx.arc(b.x,b.y,b.w/2+4,0,Math.PI*2); ctx.fill(); }
@@ -2200,7 +2269,7 @@ if(aiWing && aiWing.down<=0){
   else { ctx.fillStyle='#4dd0ff'; ctx.beginPath(); ctx.moveTo(w.x,w.y-22); ctx.lineTo(w.x+18,w.y+16); ctx.lineTo(w.x-18,w.y+16); ctx.closePath(); ctx.fill(); }
   ctx.restore(); ctx.globalAlpha=1;
   ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(w.x-22,w.y-40,44,4); ctx.fillStyle='#4dd0ff'; ctx.fillRect(w.x-22,w.y-40,44*Math.max(0,w.hp/w.maxHp),4);
-  ctx.fillStyle='rgba(180,235,255,0.9)'; ctx.font='11px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🤖 AI 僚机',w.x,w.y+40);
+  ctx.fillStyle='rgba(180,235,255,0.9)'; ctx.font='11px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🤖 AI 僚机·'+aiCfg().name,w.x,w.y+40);
 }
 // —— AI 对战（1v1 人机对决）绘制 ——
 if(isDuelMode() && duel && duelAI){
@@ -2215,18 +2284,31 @@ if(isDuelMode() && duel && duelAI){
   ctx.restore(); ctx.globalAlpha=1;
   if(ai.burn>0){ ctx.fillStyle='rgba(255,110,30,'+(0.24+0.1*Math.sin(frame*0.4))+')'; ctx.beginPath(); ctx.arc(ai.x,cy,ai.w*0.66,0,Math.PI*2); ctx.fill(); }
   ctx.fillStyle='rgba(255,210,200,0.9)'; ctx.font='12px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText(ai.stun>0?'❄ AI 冻结中':'🤖 AI 对手', ai.x, cy+ai.w*0.58+16);
+  ctx.fillText(ai.stun>0?'❄ AI 冻结中':('🤖 '+aiCfg().name+' AI 对手'), ai.x, cy+ai.w*0.58+16);
   // 顶部 AI 血条
   const bw=280, hb=12, bx=W/2-bw/2, by=24;
   ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(bx,by,bw,hb);
   ctx.fillStyle='#ff6b6b'; ctx.fillRect(bx,by,bw*Math.max(0,ai.hp/ai.maxHp),hb);
-  ctx.fillStyle='#ffd9d0'; ctx.font='bold 13px Arial'; ctx.fillText('🤖 AI 对手  '+Math.max(0,Math.round(ai.hp))+' / '+ai.maxHp, W/2, by-8);
+  ctx.fillStyle='#ffd9d0'; ctx.font='bold 13px Arial'; ctx.fillText('🤖 '+aiCfg().name+' AI 对手  '+Math.max(0,Math.round(ai.hp))+' / '+ai.maxHp, W/2, by-8);
   // 底部玩家血条 + 冲刺冷却
   const pw2=240, ph2=12, px2=W/2-pw2/2, py2=H-30;
   ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(px2,py2,pw2,ph2);
   ctx.fillStyle='#4dd0ff'; ctx.fillRect(px2,py2,pw2*Math.max(0,duel.playerHP/duel.playerMaxHP),ph2);
   ctx.fillStyle='#d6f6ff'; ctx.font='bold 13px Arial';
   ctx.fillText('🛡 你的战机  '+Math.round(duel.playerHP)+' / '+duel.playerMaxHP+'   ·   ⚡冲刺 '+(duel.dashCd>0?Math.ceil(duel.dashCd/60)+'s':'就绪'), W/2, py2-9);
+}
+// —— AI 嘲讽气泡 ——
+if(taunt && taunt.t>0){
+  const fadeIn=Math.min(1,(taunt.life-taunt.t+1)/8), fadeOut=Math.min(1,taunt.t/20);
+  const a=Math.max(0,Math.min(1,fadeIn*fadeOut));
+  const txt=taunt.speaker+'：'+taunt.text;
+  const col=taunt.speaker.indexOf('蒋介石')>=0 ? '#ff8a80' : (taunt.speaker.indexOf('僚机')>=0 ? '#4dd0ff' : '#74b9ff');
+  ctx.save(); ctx.globalAlpha=a; ctx.font='bold 15px "Segoe UI",Arial,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const tw=ctx.measureText(txt).width; const bw=Math.min(W-16, tw+30); const by=(isDuelMode()?80:88);
+  ctx.fillStyle='rgba(10,8,24,0.86)'; ctx.fillRect(W/2-bw/2, by-17, bw, 34);
+  ctx.strokeStyle=col; ctx.lineWidth=1.5; ctx.strokeRect(W/2-bw/2, by-17, bw, 34);
+  ctx.fillStyle=col; ctx.fillText(txt, W/2, by);
+  ctx.restore(); ctx.globalAlpha=1;
 }
 for(const ft of floatingTexts){ ctx.globalAlpha=ft.life; ctx.fillStyle=ft.color; ctx.font=`bold ${ft.size}px 'Segoe UI',sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.shadowColor='rgba(0,0,0,0.8)'; ctx.shadowBlur=12; ctx.fillText(ft.text,ft.x,ft.y); } ctx.shadowBlur=0; ctx.globalAlpha=1;
 if(gameState===STATE.GAMEOVER){
