@@ -47,16 +47,47 @@ const Auth = (function () {
     return data && data.subscription ? () => data.subscription.unsubscribe() : () => {};
   }
 
+  // ---------- 用户展示信息（兼容邮箱用户与 GitHub 用户） ----------
+  function metaOf(user) {
+    return (user && user.user_metadata) || {};
+  }
+
+  // 显示名优先级：GitHub 登录名 → GitHub 全名 → 注册用户名 → 邮箱前缀
+  function getDisplayName(user) {
+    if (!user) return "玩家";
+    const m = metaOf(user);
+    const raw = m.user_name || m.preferred_username || m.full_name || m.name ||
+      m.display_name || m.username || (user.email ? String(user.email).split("@")[0] : "") || "玩家";
+    return String(raw).slice(0, 40);
+  }
+
+  // 头像地址：只接受 http(s) 链接，其他一律忽略
+  function getAvatarUrl(user) {
+    const m = metaOf(user);
+    const raw = m.avatar_url || m.picture || "";
+    if (typeof raw !== "string") return "";
+    return /^https?:\/\//i.test(raw) ? raw : "";
+  }
+
+  // 是否通过 GitHub 登录
+  function isGithubUser(user) {
+    if (!user) return false;
+    const m = metaOf(user);
+    const provider = (user.app_metadata && user.app_metadata.provider) || "";
+    return provider === "github" || !!m.user_name || !!m.preferred_username;
+  }
+
   // ---------- 注册 ----------
   // 注意：若 Supabase 开启邮箱验证，注册后 session 为 null，需要用户先去邮箱确认
   async function signUp(email, password, username) {
     const c = getClient();
     if (!c) return { user: null, error: new Error("未配置 Supabase"), needConfirm: false };
 
+    const name = (username || "").trim();
     const { data, error } = await c.auth.signUp({
       email,
       password,
-      options: { data: { username: username || "" } }
+      options: { data: { username: name, display_name: name } }
     });
     if (error) return { user: null, error, needConfirm: false };
 
@@ -64,9 +95,9 @@ const Auth = (function () {
     const needConfirm = !!(user && !data.session);   // 需要邮箱确认
 
     // 已登录则把用户名写入 profiles（schema.sql 的触发器已建默认行，这里覆盖）
-    if (user && data.session && username) {
+    if (user && data.session && name) {
       await c.from("profiles")
-        .update({ username, display_name: username })
+        .update({ display_name: name })
         .eq("id", user.id);
     }
     return { user, error: null, needConfirm };
@@ -79,6 +110,27 @@ const Auth = (function () {
     const { data, error } = await c.auth.signInWithPassword({ email, password });
     if (error) return { user: null, error };
     return { user: data && data.user ? data.user : null, error: null };
+  }
+
+  // ---------- GitHub 登录（OAuth 授权码流程，由 Supabase 托管回调） ----------
+  // 成功后 GitHub → Supabase /auth/v1/callback → 本站 login.html#access_token=...
+  // 回到 login.html 时 supabase-js 会自动从 URL 里识别会话。
+  async function signInWithGithub() {
+    const c = getClient();
+    if (!c) return { data: null, error: new Error("未配置 Supabase") };
+    try {
+      const { data, error } = await c.auth.signInWithOAuth({
+        provider: "github",
+        options: {
+          redirectTo: location.origin + "/login.html",
+          scopes: "read:user user:email"
+        }
+      });
+      if (error) return { data: null, error };
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err : new Error(String(err)) };
+    }
   }
 
   // ---------- 登出 ----------
@@ -152,9 +204,38 @@ const Auth = (function () {
     return error ? [] : (data || []);
   }
 
+  // ---------- 公开排行榜 ----------
+  // 调用数据库 RPC get_leaderboard：只返回显示名与成绩，不暴露邮箱 / user_id。
+  // 未登录也可以查看；已登录时返回的 is_me 标出当前用户。
+  // 返回 { data: 数组, error: Error|null }，页面据此区分「加载失败」与「暂无成绩」。
+  async function getLeaderboard(opts) {
+    const o = opts || {};
+    const c = getClient();
+    if (!c) return { data: [], error: new Error("未配置 Supabase") };
+    if (!o.game || !o.mode || !o.difficulty) {
+      return { data: [], error: new Error("缺少排行榜查询参数") };
+    }
+    try {
+      const { data, error } = await c.rpc("get_leaderboard", {
+        p_game: String(o.game),
+        p_mode: String(o.mode),
+        p_difficulty: String(o.difficulty),
+        p_limit: Math.min(Math.max(parseInt(o.limit, 10) || 50, 1), 100)
+      });
+      if (error) return { data: [], error };
+      return { data: Array.isArray(data) ? data : [], error: null };
+    } catch (err) {
+      return { data: [], error: err instanceof Error ? err : new Error(String(err)) };
+    }
+  }
+
   return {
     isReady, getSession, getUser, onAuthStateChange,
-    signUp, signIn, signOut,
-    saveRecord, getRecords
+    getDisplayName, getAvatarUrl, isGithubUser,
+    signUp, signIn, signInWithGithub, signOut,
+    saveRecord, getRecords, getLeaderboard
   };
 })();
+
+// 同时挂到 window 上，供内联脚本 / 模块脚本通过 window.Auth 访问
+window.Auth = Auth;
