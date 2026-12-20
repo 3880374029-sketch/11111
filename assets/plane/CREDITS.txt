@@ -7,7 +7,8 @@
 - thug.png      混混                        项目所有者提供
 - ball.png      台球                        项目所有者提供
 - cue.png       台球杆                      项目所有者提供
-- final.png     30 级终极子弹 / TNT 子弹     项目所有者提供
+- final.png     30 级终极子弹（旧版，保留）   项目所有者提供
+- tnt.png       TNT 子弹（Minecraft 风格 TNT 方块，去背缩放） 项目所有者提供原图 Tnt.png
 - trump.png     特朗普（去背）              项目所有者提供原图，裁切去背
 - chiang.png    蒋介石（去背，飞机Boss）     项目所有者提供原图，裁切去背
 - hirohito.png  天皇（去背，Boss 辅助）      项目所有者提供原图，裁切去背
