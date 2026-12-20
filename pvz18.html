@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PvZ 午夜 18+</title>
+<style>
+:root{ --neon-cyan:#3ee6c8; --neon-pink:#ff2e93; --bg:#0a0518; }
+*{ margin:0; padding:0; box-sizing:border-box; -webkit-user-select:none; user-select:none; }
+html,body{ width:100%; height:100%; overflow:hidden; background:var(--bg); font-family:"Microsoft YaHei",system-ui,sans-serif; color:#fff; }
+#app{ position:fixed; inset:0; display:flex; flex-direction:column; }
+/* 18+ 门禁 */
+#gate{ position:fixed; inset:0; background:radial-gradient(circle at 50% 40%,#1a0a2e,#050310); z-index:99; display:flex; align-items:center; justify-content:center; }
+#gate.hidden{ display:none; }
+.gpanel{ background:rgba(10,5,24,.95); border:2px solid var(--neon-pink); border-radius:20px; padding:40px 50px; text-align:center; max-width:520px; box-shadow:0 0 40px rgba(255,46,147,.35); }
+.gpanel h1{ font-size:34px; color:var(--neon-pink); text-shadow:0 0 12px var(--neon-pink); margin-bottom:10px; }
+.gpanel .sub{ color:#9a8cc0; margin-bottom:18px; font-size:14px; line-height:1.7; white-space:pre-line; }
+.gpanel label{ display:flex; align-items:center; gap:8px; color:#d0c4f0; margin-bottom:14px; font-size:15px; cursor:pointer; }
+.gpanel input{ width:18px; height:18px; accent-color:var(--neon-cyan); }
+.gpanel button{ background:linear-gradient(135deg,var(--neon-cyan),#1a8a70); color:#052a20; font-weight:800; font-size:16px; border:none; border-radius:10px; padding:11px 30px; cursor:pointer; }
+.gpanel button:disabled{ opacity:.4; cursor:not-allowed; }
+/* ---------- 顶部种卡栏 ---------- */
+#topbar{ flex:0 0 auto; height:86px; background:linear-gradient(#1a0a3e,#0d0520); border-bottom:3px solid var(--neon-cyan); display:flex; align-items:center; gap:8px; padding:8px 10px; z-index:5; box-shadow:0 0 20px rgba(62,230,200,.25); }
+#sunBox{ width:64px; height:70px; background:linear-gradient(#ffd94d,#ff8a3d); border:3px solid #5d3a1a; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#3a2a10; font-weight:700; box-shadow:0 0 12px rgba(255,217,77,.5); }
+#sunBox .num{ font-size:22px; }
+#cards{ display:flex; gap:6px; flex:1; overflow-x:auto; }
+.card{ flex:0 0 auto; width:58px; height:70px; background:linear-gradient(#2a1a4e,#1a0a3e); border:2px solid var(--neon-pink); border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; position:relative; transition:transform .08s; box-shadow:0 0 8px rgba(255,46,147,.3); }
+.card:hover{ transform:translateY(-3px); }
+.card .em{ font-size:28px; line-height:1.1; }
+.card .cost{ font-size:12px; font-weight:800; color:var(--neon-cyan); }
+.card.sel{ outline:3px solid var(--neon-cyan); box-shadow:0 0 14px var(--neon-cyan); transform:translateY(-4px); }
+.card.cooling::after{ content:""; position:absolute; inset:0; background:rgba(10,5,24,.7); border-radius:6px; }
+.card.noafford .em, .card.noafford .cost{ filter:grayscale(.9) brightness(.7); }
+#tools{ display:flex; flex-direction:column; gap:6px; }
+.tool{ width:44px; height:34px; background:linear-gradient(#2a1a4e,#1a0a3e); border:2px solid var(--neon-cyan); border-radius:8px; font-size:17px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.tool.on{ background:rgba(62,230,200,.35); box-shadow:0 0 10px var(--neon-cyan); }
+/* ---------- 草坪 ---------- */
+#field{ flex:1; position:relative; overflow:hidden; }
+#cvs{ position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+#seedbar{ position:absolute; top:0; left:0; right:0; display:none; justify-content:center; align-items:center; gap:14px; padding:6px; background:linear-gradient(rgba(10,5,24,.85),rgba(10,5,24,0)); z-index:4; font-size:15px; font-weight:700; }
+#seedbar .flag{ color:var(--neon-pink); }
+#pbar{ width:220px; height:10px; background:rgba(255,46,147,.25); border-radius:5px; overflow:hidden; border:1px solid var(--neon-pink); }
+#pfill{ height:100%; width:0; background:linear-gradient(90deg,var(--neon-pink),var(--neon-cyan)); }
+/* ---------- 覆盖层 ---------- */
+.ov{ position:absolute; inset:0; background:rgba(5,3,16,.85); display:flex; align-items:center; justify-content:center; z-index:20; }
+.ov.hidden{ display:none; }
+.panel{ background:linear-gradient(160deg,#1a0a3e,#0d0520); border:3px solid var(--neon-pink); border-radius:18px; padding:26px 34px; text-align:center; max-width:760px; box-shadow:0 0 40px rgba(255,46,147,.3); }
+.panel h1{ font-size:40px; color:var(--neon-cyan); text-shadow:0 0 14px var(--neon-cyan); margin-bottom:6px; }
+.panel .sub{ color:#9a8cc0; margin-bottom:16px; font-size:15px; }
+.mrow{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
+.btn{ background:linear-gradient(135deg,var(--neon-cyan),#1a8a70); color:#052a20; font-weight:800; font-size:18px; border:none; border-radius:12px; padding:12px 26px; cursor:pointer; box-shadow:0 0 16px rgba(62,230,200,.4); }
+.btn:active{ transform:translateY(2px); }
+.btn2{ background:linear-gradient(135deg,#3a2a5e,#1a0a3e); color:#d0c4f0; box-shadow:0 0 12px rgba(154,140,192,.3); }
+#helpText{ text-align:left; color:#d0c4f0; font-size:14px; line-height:1.8; max-width:560px; white-space:pre-line; }
+#lvGrid{ display:none; grid-template-columns:repeat(3,1fr); gap:10px; max-width:640px; margin-top:8px; }
+.lvbtn{ background:linear-gradient(160deg,#2a1a4e,#1a0a3e); border:2px solid var(--neon-pink); border-radius:10px; padding:12px 6px; cursor:pointer; color:#d0c4f0; font-weight:700; text-align:center; }
+.lvbtn.locked{ filter:grayscale(1) brightness(.5); cursor:not-allowed; }
+.lvbtn.done{ border-color:var(--neon-cyan); }
+.lvbtn .n{ font-size:22px; color:var(--neon-cyan); }
+#toast{ position:absolute; left:50%; top:60px; transform:translateX(-50%); background:rgba(5,3,16,.9); border:1px solid var(--neon-pink); padding:8px 18px; border-radius:20px; font-size:15px; z-index:30; opacity:0; transition:opacity .3s; pointer-events:none; }
+#toast.show{ opacity:1; }
+</style>
+</head>
+<body>
+<div id="gate">
+  <div class="gpanel">
+    <h1>🌙 PvZ 午夜</h1>
+    <div class="sub">18+ 独立版 · 夜店暗色霓虹主题
+含舞池僵尸 / DJ 音波 / 激光穿透豌豆等 18+ 强化玩法
+本游戏为成人主题强化玩法，不含任何露骨内容</div>
+    <label><input type="checkbox"> 我已年满 18 岁，自愿进入</label>
+    <button>进入夜店</button>
+  </div>
+</div>
+<div id="app">
+  <div id="topbar">
+    <div id="sunBox"><div class="num" id="sunNum">50</div><div>阳光</div></div>
+    <div id="cards"></div>
+    <div id="tools">
+      <div class="tool" id="shovel" title="铲子">⛏</div>
+      <div class="tool" id="ffToggle" title="快进">⏩</div>
+      <div class="tool" id="pauseBtn" title="暂停">⏸</div>
+    </div>
+  </div>
+  <div id="field">
+    <canvas id="cvs"></canvas>
+    <div id="seedbar">
+      <span class="flag" id="plabel"></span>
+      <span id="pbar"><div id="pfill"></div></span>
+    </div>
+    <div id="toast"></div>
+    <div class="ov" id="menuOv">
+      <div class="panel">
+        <h1>🌙 午夜狂欢</h1>
+        <div class="sub">18+ · 夜店霓虹主题 · 6 个高难 After Dark 关卡</div>
+        <div class="mrow">
+          <button class="btn" id="btnPlay">▶ 进入夜店</button>
+          <button class="btn btn2" id="btnHelp">？ 玩法说明</button>
+        </div>
+        <div id="helpText" style="display:none">
+夜店版规则与 PvZ 相同，但僵尸更强、阳光更贵、波次更密。
+· 激光豌豆：穿透最多 3 只僵尸，伤害逐次衰减
+· 激光向日葵：产 30 阳光（比正常多 5），带霓虹光环
+· 核爆樱桃：3×3 范围翻倍到 4×4
+· 舞池僵尸（🕺）：周期性跳舞加速 / 减速
+· DJ 僵尸（🎧）：每 12 秒播放音波，减速整行 3 秒
+通过全部 6 关即通关！
+        </div>
+        <div id="lvGrid"></div>
+      </div>
+    </div>
+    <div class="ov hidden" id="endOv">
+      <div class="panel">
+        <h1 id="endTitle">胜利！</h1>
+        <div class="sub" id="endSub"></div>
+        <div id="endStats" class="sub"></div>
+        <div class="mrow">
+          <button class="btn" id="btnAgain">重玩</button>
+          <button class="btn btn2" id="btnLevels">选关</button>
+          <button class="btn btn2" id="btnHome">主菜单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+// ================= 引擎核心（与 pvz.html 相同） =================
+const cvs = document.getElementById("cvs");
+const ctx = cvs.getContext("2d");
+const $ = s => document.querySelector(s);
+const PL = { cols:9, rows:5 };
+const GW = 1280, GH = 800;
+let view = { scale:1, ox:0, oy:0 };
+let state = "menu"; // menu | playing | paused | won | lost
+let sun = 50, kills = 0;
+let plants = [], zombies = [], peas = [], sunDrops = [], mowers = [], particles = [];
+let grid = {};
+let selectedCard = null, shovelOn = false, fastFwd = false;
+let gameTime = 0, level = null, evIdx = 0, events = [];
+let sunTimer = 8, flagShown = false;
+const LANE_TOP = 96, LANE_BOTTOM = GH-24, HOUSE_X = 150;
+let G = {};
+
+function sizeCanvas(){
+  const el = $("#field");
+  const w = el.clientWidth, h = el.clientHeight;
+  const dpr = window.devicePixelRatio||1;
+  cvs.width = w*dpr; cvs.height = h*dpr;
+  const s = Math.min(w/GW, h/GH);
+  view.scale = s;
+  view.ox = (w - GW*s)/2; view.oy = (h - GH*s)/2;
+  G = { gx:46, gy:LANE_TOP, cw:94, ch:(LANE_BOTTOM-LANE_TOP)/PL.rows };
+}
+window.addEventListener("resize", sizeCanvas);
+
+const PLANTS = {
+  sunflower:  { name:"激光向日葵",em:"🌻", cost:50,  cd:7,  hp:300, type:"sun",    sunEvery:18, sunFirst:6, neon:true },
+  laserpea:   { name:"激光豌豆",em:"🫛", cost:100, cd:7,  hp:300, type:"shoot",  dmg:35, shootEvery:1.2, pierce:true, hot:true, laser:true },
+  snowpea:    { name:"冰震豌豆",em:"🫜", cost:175, cd:7,  hp:300, type:"shoot",  dmg:20, shootEvery:1.5, snow:true },
+  repeater:   { name:"双发重机",em:"🫝", cost:200, cd:7,  hp:300, type:"shoot",  dmg:20, shootEvery:1.5, shots:2 },
+  torchwood:  { name:"烈焰树桩",em:"🌳", cost:150, cd:20, hp:300, type:"support" },
+  wallnut:    { name:"装甲坚果",em:"🥜", cost:50,  cd:30, hp:4000, type:"wall" },
+  cherrybomb: { name:"核爆樱桃",em:"🍒", cost:150, cd:35, hp:99999,type:"boom",  dmg:900, range:2, fuse:1.2 },
+  potatomine: { name:"地雷",    em:"💣", cost:25,  cd:15, hp:300, type:"mine",  arm:14, dmg:900 },
+  chomper:    { name:"吞噬者",  em:"🪷", cost:150, cd:15, hp:300, type:"chomp", digest:12 },
+  scarypea:   { name:"恐惧豌豆",em:"🎃", cost:125, cd:15, hp:300, type:"shoot",  dmg:20, shootEvery:1.5, fear:4 },
+};
+const PLANT_ORDER = ["sunflower","laserpea","snowpea","repeater","torchwood","wallnut","cherrybomb","potatomine","chomper","scarypea"];
+
+const ZOMBIES = {
+  normal:   { em:"🧟", hp:200,  speed:8,  dmg:100 },
+  cone:     { em:"🧟", hp:325,  speed:8,  dmg:100, cone:true },
+  bucket:   { em:"🧟", hp:800,  speed:8,  dmg:100, bucket:true },
+  newspaper:{ em:"🧟", hp:200,  speed:16, dmg:100, paper:true },
+  screendoor:{em:"🧟", hp:825,  speed:8,  dmg:100, door:true },
+  leaper:   { em:"🧟", hp:200,  speed:20, dmg:100, leaper:true },
+  imp:      { em:"🧟", hp:120,  speed:20, dmg:60,  small:true },
+  gargantua:{ em:"🧟", hp:3000, speed:5,  dmg:300, big:true, giant:true },
+  football: { em:"🏈", hp:200,  speed:24, dmg:100 },
+  snow:     { em:"🧟", hp:300,  speed:5,  dmg:100, split:true },
+  party:    { em:"🕺", hp:260,  speed:14, dmg:100, party:true },
+  dj:       { em:"🎧", hp:500,  speed:9,  dmg:100, dj:true, big:true },
+};
+
+// After Dark 6 关（18+ 高难）
+const LEVELS = [
+  { id:1, name:"午夜 · 霓虹开场",   unlock:[0,1] },
+  { id:2, name:"午夜 · 舞池狂欢",   unlock:[2,3] },
+  { id:3, name:"午夜 · 激光风暴",   unlock:[4,5] },
+  { id:4, name:"午夜 · 巨人之夜",   unlock:[6,7] },
+  { id:5, name:"午夜 · 全员失控",   unlock:[8,9] },
+  { id:6, name:"午夜 · 终极狂欢",   unlock:[10] },
+];
+
+function pickZombie(L, prog, elite){
+  const pool = ["normal","party"];
+  if (L>=2) pool.push("cone","dj","normal");
+  if (L>=3) pool.push("newspaper","leaper","laser","bucket");
+  if (L>=4) pool.push("screendoor","gargantua","football","imp");
+  if (L>=5) pool.push("dj","snow","bucket","gargantua");
+  if (L>=6) pool.push("gargantua","dj","football","screendoor","party");
+  if (prog>0.7 && Math.random()<0.35) pool.push("gargantua","dj","bucket");
+  let z = pool[(Math.random()*pool.length)|0];
+  if (elite && L>=3) z = Math.random()<0.4 ? "gargantua" : (L>=5?"dj":z);
+  return z;
+}
+function makeWave(levelIdx){
+  const out = []; let t = 6;
+  const L = levelIdx+1;
+  const waveCount = 4 + L;
+  for (let w=0; w<waveCount; w++){
+    t += w===0 ? 4 : 18 + (w%3===2?5:0);
+    const n = 4 + Math.floor(Math.random()*3) + Math.floor(L*0.8);
+    for (let i=0;i<n;i++) out.push({ t: t + i*(1.8+Math.random()*2), row:(Math.random()*PL.rows)|0, type: pickZombie(L, w/waveCount) });
+    out.push({ t: t+3, big:true, row:(Math.random()*PL.rows)|0, type: pickZombie(L, w/waveCount, true) });
+  }
+  for (let i=0;i<3+(L>3?2:0);i++) out.push({ t:t+8+i*3, row:(Math.random()*PL.rows)|0, type: pickZombie(L,1,true) });
+  out.sort((a,b)=>a.t-b.t);
+  return out;
+}
+
+function startLevel(L){
+  level = L;
+  sun = 50; kills = 0; gameTime = 0; evIdx = 0; flagShown=false;
+  plants=[]; zombies=[]; peas=[]; sunDrops=[]; particles=[]; grid={};
+  selectedCard=null; shovelOn=false; fastFwd=false;
+  mowers = [];
+  for (let r=0;r<PL.rows;r++) mowers.push({ x: HOUSE_X-46, row:r, used:false, gone:false });
+  events = makeWave(L.id-1);
+  state = "playing";
+  $("#menuOv").classList.add("hidden");
+  $("#endOv").classList.add("hidden");
+  $("#seedbar").style.display="flex";
+  $("plabel").textContent = L.name+" · 波次 1/"+events.length;
+  buildCards();
+}
+function buildCards(){
+  const wrap = $("#cards"); wrap.innerHTML="";
+  const unlocked = LEVELS.slice(0, level.id).reduce((a,L)=>a.concat(L.unlock), []);
+  for (let i=0;i<PLANT_ORDER.length;i++){
+    const k = PLANT_ORDER[i];
+    if (!unlocked.includes(i)) continue;
+    const d = PLANTS[k];
+    const el = document.createElement("div");
+    el.className = "card"; el.dataset.key = k;
+    el.innerHTML = '<div class="em">'+d.em+'</div><div class="cost">'+d.cost+'</div>';
+    el.addEventListener("click", ()=>selectCard(k, el));
+    wrap.appendChild(el);
+  }
+}
+function selectCard(k, el){
+  selectedCard = (selectedCard===k) ? null : k;
+  document.querySelectorAll(".card").forEach(c=>c.classList.toggle("sel", c.dataset.key===selectedCard));
+  if (selectedCard && sun < PLANTS[selectedCard].cost) toast("阳光不足！");
+}
+function toast(msg){
+  const t = $("#toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 1800);
+}
+let doneLevels = {}, levelUnlocked = 1;
+function checkWin(){
+  if (state!=="playing") return;
+  if (evIdx >= events.length && zombies.length===0){
+    state = "won";
+    doneLevels[level.id] = true;
+    levelUnlocked = Math.max(levelUnlocked, Math.min(level.id+1, LEVELS.length));
+    showEnd(true);
+  }
+}
+function showEnd(win){
+  $("#seedbar").style.display = "none";
+  $("#endOv").classList.remove("hidden");
+  $("#endTitle").textContent = win ? "🏆 胜利！"+level.name : "💀 脑子被吃了！";
+  $("#endTitle").style.color = win ? "#3ee6c8" : "#ff5d5d";
+  const next = LEVELS.find(l=>l.id===level.id+1);
+  $("#endSub").textContent = win ? (next ? "下一关：" + next.name : "全部午夜关卡通关！") : "僵尸冲进了房子…";
+  $("#endStats").innerHTML = "消灭僵尸 <b>"+kills+"</b> · 剩余阳光 <b>"+sun+"</b> · 用时 <b>"+Math.floor(gameTime)+"s</b>";
+}
+
+// ================= 逻辑主体（与 pvz.html 相同 + 霓虹特有效果） =================
+function update(dt){
+  gameTime += dt;
+  while (evIdx < events.length && events[evIdx].t <= gameTime){
+    const e = events[evIdx++];
+    spawnZombie(e.type, e.row);
+  }
+  const nextEv = events[evIdx];
+  if (!flagShown && nextEv && nextEv.t - gameTime < 6 && evIdx >= events.length - 8){
+    flagShown = true;
+    $("plabel").textContent = "⚠️ 一大波僵尸正在接近！";
+    setTimeout(()=>{ if(state==="playing") $("plabel").textContent = level.name+" · 波次 "+Math.min(evIdx,events.length)+"/"+events.length; }, 3000);
+  }
+  if (state==="playing") $("pfill").style.width = Math.min(100, evIdx/Math.max(1,events.length)*100)+"%";
+
+  sunTimer -= dt;
+  if (sunTimer <= 0){ sunTimer = 8 + Math.random()*4; spawnSun(true); }
+
+  for (const s of sunDrops){
+    if (!s.picked){
+      s.y += s.vy * dt; s.life -= dt;
+      if (s.y > LANE_BOTTOM-30) { s.y = LANE_BOTTOM-30; s.vy=0; }
+      s.wob = (s.wob||0)+dt;
+    }
+  }
+  sunDrops = sunDrops.filter(s=>!s.dead && s.life>0);
+
+  for (const p of plants){
+    if (p.hp<=0) continue;
+    const d = PLANTS[p.key];
+    switch(d.type){
+      case "sun":
+        p.timer = (p.timer||0)+dt;
+        if (p.timer >= d.sunEvery){
+          p.timer = 0;
+          sunDrops.push({ x:colX(p.c)+G.cw/2, y:rowY(p.r)+20, vy:30, life:9, val:d.neon?30:25, picked:false, dead:false, neon:d.neon });
+        }
+        break;
+      case "shoot":
+        p.shootT = (p.shootT===undefined ? d.shootEvery*0.4 : p.shootT)+dt;
+        const hasZ = zombies.some(z=>z.row===p.r && z.hp>0 && z.x > colX(p.c)+G.cw*0.4);
+        if (hasZ && p.shootT >= d.shootEvery){
+          p.shootT = 0; p.recoil = 0.18;
+          const n = d.shots||1;
+          for (let i=0;i<n;i++) peas.push({ x:colX(p.c)+G.cw*0.62, y:rowY(p.r)+G.ch*0.42 - i*22, vx:560, dmg:d.dmg, snow:d.snow, fear:d.fear, hot:d.hot, laser:d.laser, pierce:d.pierce, dead:false });
+        }
+        break;
+      case "boom":
+        p.fuse -= dt;
+        p.pulse = (p.pulse||0)+dt;
+        if (p.fuse<=0){
+          explode(p.r, p.c, d.dmg, d.range);
+          p.hp = 0;
+        }
+        break;
+      case "mine":
+        if (p.armed){ p.armedT -= dt; if (p.armedT<=0) p.armed=false; }
+        break;
+      case "chomp":
+        if (p.digest > 0){ p.digest -= dt; }
+        else {
+          const zt = findZombieInCell(p.r,p.c);
+          if (zt){ p.digest = d.digest; zt.hp = 0; zt.dead=true; addParticle(colX(p.c)+G.cw/2, rowY(p.r)+G.ch/2, "🍃"); kills++; }
+        }
+        break;
+    }
+    if (p.recoil) p.recoil -= dt;
+  }
+  plants = plants.filter(p=>{
+    if (p.hp<=0){ delete grid[p.r+","+p.c]; return false; }
+    return true;
+  });
+
+  // 豌豆（含激光穿透）
+  for (const pea of peas){
+    pea.x += pea.vx*dt;
+    if (pea.x > 1360){ pea.dead=true; continue; }
+    for (const p of plants){
+      if (p.hp>0 && p.key==="torchwood" && Math.abs(rowY(p.r)+G.ch*0.42 - pea.y) < 26 && Math.abs(colX(p.c)+G.cw/2 - pea.x) < 26 && !pea.hot){
+        pea.hot = true; pea.dmg *= 2;
+      }
+    }
+    const r = Math.round((pea.y - G.gy - G.ch*0.42)/G.ch);
+    let hitAny = false;
+    for (const z of zombies){
+      if (z.dead || z.row!==r || z.digTunnel) continue;
+      if (Math.abs(z.x - pea.x) < 28){
+        z.hp -= pea.dmg;
+        z.flash = 0.12;
+        if (pea.snow) z.slow = 3;
+        if (pea.fear) z.fear = pea.fear;
+        if (z.paper && !z.paperGone && z.hp < z.maxhp*0.6) z.paperGone = true;
+        addParticle(pea.x,pea.y, pea.hot||pea.laser?"💥":"·");
+        if (!pea.pierce){ pea.dead = true; hitAny=true; break; }
+        // 激光穿透：打中后继续，但本豌豆伤害减半
+        pea.dmg *= 0.6; pea.hitCount = (pea.hitCount||0)+1;
+        if (pea.hitCount >= 3) pea.dead = true;
+      }
+    }
+  }
+  peas = peas.filter(p=>!p.dead);
+
+  // 僵尸
+  for (const z of zombies){
+    if (z.dead) continue;
+    z.flash = Math.max(0,(z.flash||0)-dt);
+    z.slow = Math.max(0,(z.slow||0)-dt);
+    z.fear = Math.max(0,(z.fear||0)-dt);
+    if (z.fear>0) continue;
+    let sp = z.speed;
+    if (z.slow>0) sp *= 0.45;
+    if (z.paper && z.paperGone) sp = 8;
+    // 特有效果
+    if (z.digger){
+      z.digT = (z.digT||0)+dt;
+      z.digTunnel = ((z.digT % 8) < 3);
+      sp *= z.digTunnel ? 1.4 : 0.5;
+    }
+    if (z.party){
+      z.partyT = (z.partyT||0)+dt;
+      z.dance = (z.partyT % 2) < 1;
+      sp = z.dance ? sp*1.5 : sp*0.5;
+    }
+    if (z.dj){
+      z.djT = (z.djT||0)+dt;
+      if (z.djT >= 12){ // 周期性播放音波，减速整行僵尸 3s
+        z.djT = 0;
+        addParticle(z.x, rowY(z.row)+G.ch/2, "🎵");
+        for (const zz of zombies) if (zz.row===z.row && !zz.dead) zz.slow = Math.max(zz.slow, 3);
+      }
+    }
+    z.x -= sp*dt;
+
+    z.chewT = (z.chewT||0)+dt;
+    if (!z.digTunnel){
+      const c = cellOfX(z.x);
+      const key = z.row+","+c;
+      const p = grid[key];
+      if (p && p.hp>0){
+        if (p.key==="potatomine" && p.armed){
+          boomCell(z.row, c, PLANTS.potatomine.dmg);
+          p.hp = 0;
+          z.hp -= 60; z.flash = 0.2;
+        } else if (z.chewT >= 0.55){
+          z.chewT = 0; p.hp -= z.dmg; z.chewing = 0.25;
+        }
+        if (z.giant){
+          z.biteT = (z.biteT||0)+dt;
+          if (z.biteT>=6){ z.biteT=0; p.hp=0; addParticle(colX(c)+G.cw/2, rowY(z.row)+G.ch/2,"💥"); }
+        }
+      } else z.chewT = Math.min(z.chewT, 0.55);
+    }
+
+    if (z.hp<=0 && !z.dead){
+      z.dead = true; kills++;
+      addParticle(z.x+30, rowY(z.row)+G.ch/2, "💀");
+      if (z.split){ for(let i=0;i<2;i++) spawnZombie("normal", z.row, z.x + i*40); }
+    }
+    if (z.x < HOUSE_X+8){
+      const m = mowers[z.row];
+      if (m && !m.used && !m.gone) m.used = true;
+      if (z.x < HOUSE_X-42 && m && m.gone){ z.x = HOUSE_X-44; endGame(false); }
+    }
+  }
+  zombies = zombies.filter(z=>!z.dead);
+
+  for (const m of mowers){
+    if (m.used && !m.gone){
+      m.x += 340*dt;
+      for (const z of zombies) if (!z.dead && z.row===m.row && z.x < m.x+34){ z.hp=0; addParticle(z.x+30,rowY(m.row)+G.ch/2,"💀"); }
+      if (m.x > 1360) m.gone = true;
+    }
+  }
+
+  for (const pt of particles){ pt.t += dt; pt.y -= 26*dt; }
+  particles = particles.filter(pt=>pt.t<0.9);
+
+  checkWin();
+}
+
+function boomCell(r,c,dmg){
+  addParticle(colX(c)+G.cw/2, rowY(r)+G.ch/2, "💥");
+  for (const z of zombies){
+    if (z.dead) continue;
+    const c2 = cellOfX(z.x);
+    if (Math.abs(z.row-r)<=1 && Math.abs(c2-c)<=1){ z.hp -= dmg; z.flash=0.2; }
+  }
+}
+function explode(r,c,dmg,range){
+  addParticle(colX(c)+G.cw/2, rowY(r)+G.ch/2, "🌋");
+  for (const z of zombies){
+    if (z.dead) continue;
+    const c2 = cellOfX(z.x);
+    if (Math.abs(z.row-r)<=range && Math.abs(c2-c)<=range){ z.hp -= dmg; z.flash=0.3; }
+  }
+}
+
+function spawnZombie(type, row, atX){
+  const d = ZOMBIES[type];
+  zombies.push({
+    type, row, em:d.em, hp:d.hp, maxhp:d.hp, speed:d.speed,
+    big:!!d.big, small:!!d.small, giant:!!d.giant, leaper:!!d.leaper,
+    paper:!!d.paper, door:!!d.door, digger:!!d.digger, split:!!d.split,
+    cone:!!d.cone, bucket:!!d.bucket, party:!!d.party, dj:!!d.dj,
+    x: atX!==undefined ? atX : 1330,
+    chewT:0, flash:0, slow:0, fear:0, dead:false,
+    paperGone:false, digT:Math.random()*8, digTunnel:false,
+  });
+}
+function findZombieInCell(r,c){
+  for (const z of zombies) if (!z.dead && z.row===r && cellOfX(z.x)===c) return z;
+  return null;
+}
+function spawnSun(natural){
+  const c = (Math.random()*PL.cols)|0;
+  sunDrops.push({ x:colX(c)+G.cw*0.5, y: natural?-20: rowY((Math.random()*PL.rows)|0)+40, vy: natural?36:0, life: natural?12:9, val:25, picked:false, dead:false });
+}
+function addParticle(x,y,em){ particles.push({x,y,em,t:0}); }
+
+function colX(c){ return G.gx + c*G.cw; }
+function rowY(r){ return G.gy + r*G.ch; }
+function cellOfX(x){ return Math.max(0, Math.min(PL.cols-1, Math.floor((x - G.gx)/G.cw))); }
+
+function endGame(win, reason){
+  if (state!=="playing") return;
+  if (win) checkWin(); else { state="lost"; showEnd(false); }
+}
+
+// ================= 霓虹主题渲染 =================
+function draw(){
+  const dpr = devicePixelRatio;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,cvs.width,cvs.height);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.translate(view.ox, view.oy);
+  ctx.scale(view.scale, view.scale);
+
+  // 暗色霓虹背景
+  const bg = ctx.createLinearGradient(0,0,0,GH);
+  bg.addColorStop(0,"#0a0518"); bg.addColorStop(0.45,"#1a0a2e"); bg.addColorStop(1,"#0d0520");
+  ctx.fillStyle = bg; ctx.fillRect(0,0,GW,GH);
+
+  // 霓虹霓虹灯条
+  ctx.shadowColor = "#3ee6c8"; ctx.shadowBlur = 18;
+  ctx.strokeStyle = "#3ee6c8"; ctx.lineWidth = 3;
+  ctx.strokeRect(20, 50, GW-40, LANE_BOTTOM-40);
+  ctx.shadowColor = "#ff2e93"; ctx.strokeStyle = "#ff2e93";
+  ctx.strokeRect(30, 60, GW-60, LANE_BOTTOM-60);
+  ctx.shadowBlur = 0;
+
+  // 霓虹房子
+  ctx.fillStyle = "#12082a"; ctx.fillRect(0, 60, HOUSE_X-60, LANE_BOTTOM-40);
+  ctx.strokeStyle = "#3ee6c8"; ctx.lineWidth = 3; ctx.strokeRect(0, 60, HOUSE_X-60, LANE_BOTTOM-40);
+  ctx.font = "34px serif"; ctx.fillText("🏠", 40, 130);
+
+  // 草坪（霓虹格子）
+  for (let r=0;r<PL.rows;r++) for (let c=0;c<PL.cols;c++){
+    ctx.fillStyle = (r+c)%2 ? "rgba(30,12,50,0.9)" : "rgba(45,18,70,0.9)";
+    ctx.fillRect(colX(c), rowY(r), G.cw, G.ch);
+  }
+  ctx.strokeStyle = "rgba(62,230,200,0.25)";
+  ctx.lineWidth = 1;
+  for (let r=0;r<=PL.rows;r++){
+    ctx.beginPath(); ctx.moveTo(G.gx,rowY(r)); ctx.lineTo(G.gx+PL.cols*G.cw,rowY(r)); ctx.stroke();
+    for (let c=0;c<=PL.cols;c++){
+      ctx.beginPath(); ctx.moveTo(colX(c), rowY(0)); ctx.lineTo(colX(c), LANE_BOTTOM); ctx.stroke();
+    }
+  }
+
+  if (selectedCard && hovCell && state==="playing"){
+    const ok = !grid[hovCell.r+","+hovCell.c];
+    ctx.fillStyle = ok ? "rgba(62,230,200,.3)" : "rgba(255,46,147,.3)";
+    ctx.fillRect(colX(hovCell.c), rowY(hovCell.r), G.cw, G.ch);
+  }
+
+  for (const m of mowers) if (!m.gone){
+    ctx.font = "40px serif";
+    ctx.save(); ctx.translate(m.x, rowY(m.row)+G.ch*0.45); ctx.fillText("🚜", -20, 18); ctx.restore();
+  }
+
+  for (const p of plants){
+    const d = PLANTS[p.key];
+    const x = colX(p.c)+G.cw/2, y = rowY(p.r)+G.ch/2;
+    ctx.save();
+    if (p.key==="potatomine"){
+      if (p.armed){ ctx.font="40px serif"; ctx.fillText("💣", x-20, y+14); }
+      else { ctx.font="36px serif"; ctx.globalAlpha=.85; ctx.fillText("🥔", x-18, y+14); ctx.globalAlpha=1; }
+    }
+    else if (p.key==="cherrybomb"){
+      ctx.font="44px serif"; const wob = Math.sin((p.pulse||0)*10)*3; ctx.fillText("🍒", x-22, y+18+wob);
+    }
+    else {
+      const rec = p.recoil? -4:0;
+      ctx.font = "44px serif";
+      ctx.fillText(d.em, x-22, y+16+rec);
+      if (d.neon){
+        ctx.shadowColor = "#ff2e93"; ctx.shadowBlur = 12;
+        ctx.fillText(d.em, x-22, y+16+rec);
+        ctx.shadowBlur = 0;
+      }
+    }
+    ctx.restore();
+    if (p.hp < d.hp){
+      const w = 70;
+      ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(x-w/2, rowY(p.r)+6, w, 7);
+      ctx.fillStyle="#3ee6c8"; ctx.fillRect(x-w/2, rowY(p.r)+6, w*Math.max(0,p.hp/d.hp), 7);
+    }
+  }
+
+  // 僵尸
+  for (const z of zombies){
+    const y = rowY(z.row);
+    ctx.save();
+    ctx.translate(z.x, y+G.ch*0.5);
+    if (z.big) ctx.scale(1.7,1.7); if (z.small) ctx.scale(0.7,0.7);
+    ctx.font = "42px serif"; ctx.textAlign="center";
+    ctx.globalAlpha = z.digTunnel ? 0.45 : 1;
+    // 舞池僵尸摇摆
+    const wob = z.party ? Math.sin(gameTime*6)*0.5 : Math.sin(gameTime*3 + z.x*0.01)*0.12;
+    ctx.rotate(wob);
+    ctx.fillText(z.em, 0, 16);
+    ctx.font="26px serif";
+    if (z.cone) ctx.fillText("🧡", 0, -26);
+    if (z.bucket) ctx.fillText("🪣", 0, -30);
+    if (z.door) ctx.fillText("🚪", 0, -8);
+    if (z.paper && !z.paperGone) ctx.fillText("📰", 14, -6);
+    if (z.giant){ ctx.font="34px serif"; ctx.fillText("🏋️", 0, -34); }
+    if (z.dj){ ctx.font="22px serif"; ctx.fillText("🎵", 24, -18); }
+    ctx.globalAlpha=1;
+    if (z.flash>0){ ctx.globalCompositeOperation="screen"; ctx.font="42px serif"; ctx.fillText(z.em,0,16); ctx.globalCompositeOperation="source-over"; }
+    if (z.slow>0){ ctx.font="18px serif"; ctx.fillText("❄", 22, -20); }
+    if (z.fear>0){ ctx.font="18px serif"; ctx.fillText("😨", -24, -20); }
+    ctx.restore();
+    if (z.hp < z.maxhp && !z.dead){
+      const w = z.big?90:56, yy = y+2;
+      ctx.fillStyle="rgba(0,0,0,.55)"; ctx.fillRect(z.x-w/2, yy, w, 6);
+      ctx.fillStyle="#ff2e93"; ctx.fillRect(z.x-w/2, yy, w*Math.max(0,z.hp/z.maxhp), 6);
+    }
+  }
+
+  // 豌豆（霓虹光效）
+  for (const p of peas){
+    ctx.beginPath();
+    ctx.fillStyle = p.laser ? "#3ee6c8" : p.hot ? "#ff7b2d" : p.snow ? "#9ad7f5" : "#6fd84a";
+    ctx.shadowColor = p.laser ? "#3ee6c8" : "rgba(0,0,0,0)";
+    ctx.shadowBlur = p.laser ? 14 : 0;
+    ctx.arc(p.x, p.y, p.laser?9:(p.hot?9:7), 0, 7);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.stroke();
+    if (p.laser){
+      ctx.strokeStyle = "rgba(62,230,200,.5)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(p.x-30, p.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+  }
+
+  for (const s of sunDrops){
+    if (s.dead) continue;
+    const pulse = 1 + Math.sin((s.wob||0)*4)*0.08;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(pulse,pulse);
+    ctx.font = "34px serif"; ctx.textAlign="center";
+    if (s.neon){ ctx.shadowColor="#ffd94d"; ctx.shadowBlur=14; }
+    ctx.fillText("☀️", 0, 12);
+    ctx.restore();
+  }
+
+  for (const pt of particles){
+    ctx.save(); ctx.globalAlpha = 1-pt.t/0.9;
+    ctx.font="26px serif"; ctx.textAlign="center";
+    ctx.fillText(pt.em, pt.x, pt.y);
+    ctx.restore();
+  }
+
+  ctx.textAlign="left";
+}
+
+// ================= 主循环 + 输入 + 菜单 =================
+let last = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.05, (now-last)/1000); last = now;
+  if (state==="playing") update(fastFwd? dt*2 : dt);
+  draw();
+  const wrap = $("#cards");
+  if (wrap) for (const el of wrap.children){
+    const k = el.dataset.key;
+    if (!k || !PLANTS[k]) continue;
+    const d = PLANTS[k];
+    if (d.cdLeft !== undefined){
+      el.classList.toggle("cooling", d.cdLeft > 0);
+    }
+    el.classList.toggle("noafford", sun < d.cost);
+  }
+  $("sunNum").textContent = sun;
+}
+requestAnimationFrame(frame);
+
+let hovCell = null;
+function canvasToCell(e){
+  const rect = cvs.getBoundingClientRect();
+  const x = (e.clientX-rect.left - view.ox)/view.scale;
+  const y = (e.clientY-rect.top - view.oy)/view.scale;
+  const c = Math.floor((x-G.gx)/G.cw), r = Math.floor((y-G.gy)/G.ch);
+  if (c<0||c>=PL.cols||r<0||r>=PL.rows) return null;
+  return {r,c};
+}
+cvs.addEventListener("mousemove", e=>{ hovCell = canvasToCell(e); });
+cvs.addEventListener("click", e=>{
+  if (state!=="playing") return;
+  const rect = cvs.getBoundingClientRect();
+  const x = (e.clientX-rect.left - view.ox)/view.scale;
+  const y = (e.clientY-rect.top - view.oy)/view.scale;
+  for (const s of sunDrops){
+    if (!s.picked && Math.abs(s.x-x)<30 && Math.abs(s.y-y)<34){
+      s.picked = true; s.dead = true; sun += s.val;
+      addParticle(s.x, s.y, "✨");
+      return;
+    }
+  }
+  const cell = canvasToCell(e);
+  if (!cell) return;
+  if (shovelOn){
+    const key = cell.r+","+cell.c;
+    if (grid[key]){ delete grid[key]; plants = plants.filter(p=>!(p.r===cell.r&&p.c===cell.c)); shovelOn=false; $("shovel").classList.remove("on"); }
+    return;
+  }
+  if (selectedCard){
+    const k = selectedCard;
+    if (grid[cell.r+","+cell.c]) { toast("这里已经有植物了"); return; }
+    const d = PLANTS[k];
+    if (sun < d.cost) { toast("阳光不足！"); return; }
+    sun -= d.cost; d.cdLeft = d.cd;
+    setTimeout(()=>{ d.cdLeft = 0; }, d.cd*1000);
+    const p = { key:k, r:cell.r, c:cell.c, hp:d.hp, armedT: d.arm||0, armed: d.type==="mine", shootT:0, pulse:0, digest:0, fuse: d.fuse||0 };
+    plants.push(p); grid[cell.r+","+cell.c] = p;
+    selectedCard = null;
+    document.querySelectorAll(".card").forEach(c=>c.classList.remove("sel"));
+  }
+});
+
+$("shovel").addEventListener("click", ()=>{ shovelOn = !shovelOn; $("shovel").classList.toggle("on", shovelOn); });
+$("ffToggle").addEventListener("click", ()=>{ fastFwd=!fastFwd; $("ffToggle").classList.toggle("on",fastFwd); });
+$("pauseBtn").addEventListener("click", ()=>{ if (state==="playing") state="paused"; else if (state==="paused") state="playing"; });
+document.addEventListener("keydown", e=>{
+  if (e.key==="Escape"){ if (state==="playing"||state==="paused") state = state==="playing"?"paused":"playing"; return; }
+  if (state!=="playing") return;
+  const map = {"1":0,"2":1,"3":2,"4":3,"5":4,"6":5,"7":6,"8":7,"9":8,"0":9};
+  if (e.key in map){
+    const k = PLANT_ORDER[map[e.key]];
+    if (k){
+      const el = document.querySelector('.card[data-key="'+k+'"]');
+      if (el) selectCard(k, el);
+    }
+  }
+  if (e.key==="q"||e.key==="Q") $("ffToggle").click();
+});
+
+function buildLevelGrid(){
+  const g = $("lvGrid"); g.innerHTML="";
+  LEVELS.forEach(L=>{
+    const b = document.createElement("div");
+    b.className = "lvbtn" + (L.id>levelUnlocked?" locked":"") + (doneLevels[L.id]?" done":"");
+    b.innerHTML = '<div class="n">'+L.id+'</div><div>'+L.name+'</div>';
+    if (L.id<=levelUnlocked) b.addEventListener("click", ()=>startLevel(L));
+    g.appendChild(b);
+  });
+}
+$("btnPlay").addEventListener("click", ()=>{
+  $("btnPlay").classList.add("hidden"); $("btnHelp").classList.add("hidden");
+  $("helpText").classList.add("hidden");
+  buildLevelGrid(); $("lvGrid").classList.remove("hidden");
+});
+$("btnHelp").addEventListener("click", ()=>{
+  const h = $("helpText"); h.style.display = h.style.display==="none"?"block":"none";
+});
+$("btnAgain").addEventListener("click", ()=>startLevel(level));
+$("btnLevels").addEventListener("click", ()=>{ state="menu"; buildLevelGrid(); $("#endOv").classList.add("hidden"); $("#menuOv").classList.remove("hidden"); $("#seedbar").style.display="none"; $("lvGrid").classList.remove("hidden"); $("btnPlay").classList.remove("hidden"); $("btnHelp").classList.remove("hidden"); });
+$("btnHome").addEventListener("click", ()=>{ state="menu"; $("#endOv").classList.add("hidden"); $("#menuOv").classList.remove("hidden"); $("#seedbar").style.display="none"; $("lvGrid").classList.add("hidden"); $("btnPlay").classList.remove("hidden"); $("btnHelp").classList.remove("hidden"); });
+
+// ================= 18+ 门禁 =================
+(function gate(){
+  const g = document.getElementById("gate");
+  if (!g) return;
+  const cb = g.querySelector("input[type=checkbox]");
+  const btn = g.querySelector("button");
+  btn.disabled = true;
+  cb.addEventListener("change", ()=>{ btn.disabled = !cb.checked; });
+  btn.addEventListener("click", ()=>{
+    if (!cb.checked) return;
+    g.classList.add("hidden");
+    localStorage.setItem("pvz18_gate_passed","1");
+  });
+  if (localStorage.getItem("pvz18_gate")==="1"){ g.classList.add("hidden"); }
+  else { state = "gate"; }
+})();
+
+// ================= 初始化 =================
+sizeCanvas();
+buildLevelGrid();
+$("#menuOv").classList.remove("hidden");
+
+</script>
+</body>
+</html>
