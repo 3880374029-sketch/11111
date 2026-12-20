@@ -176,6 +176,9 @@ h1 {
     if (/provider is not enabled|unsupported provider|validation failed/i.test(text)) {
       return 'GitHub 登录暂未开通（服务端 OAuth 尚未配置），请先用邮箱登录';
     }
+    if (/unable to exchange external code|bad_oauth_state|oauth/i.test(text + ' ' + code)) {
+      return 'GitHub 授权未完成：服务端的 OAuth App 凭据无效或尚未配置，请先使用邮箱登录';
+    }
     if (/invalid_credentials|invalid login credentials/i.test(text)) {
       return '邮箱或密码不正确';
     }
