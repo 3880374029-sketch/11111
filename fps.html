@@ -181,6 +181,45 @@
         @keyframes spin { to { transform:rotate(360deg); } }
         #loading .status { opacity:0.6; font-weight:300; letter-spacing:1px; }
 
+        /* ===== 古惑仔 · 角色选择 / 商店 ===== */
+        #menu .menu-coins { font-size:clamp(1rem, 3.5vw, 1.35rem); font-weight:700; color:#ffd94d; background:rgba(255,217,77,0.12); border:1px solid rgba(255,217,77,0.35); padding:6px 22px; border-radius:30px; margin-bottom:18px; }
+        .char-grid { display:flex; gap:clamp(8px, 2.5vw, 16px); flex-wrap:wrap; justify-content:center; margin-bottom:18px; max-width:720px; }
+        .char-card { width:clamp(120px, 22vw, 158px); background:rgba(255,255,255,0.05); border:2px solid rgba(255,255,255,0.12); border-radius:14px; overflow:hidden; cursor:pointer; transition:transform 0.15s, border-color 0.15s, box-shadow 0.15s; position:relative; }
+        .char-card img { width:100%; height:clamp(120px, 22vw, 158px); object-fit:cover; object-position:top center; display:block; background:#1a1a28; }
+        .char-card .char-name { font-weight:800; font-size:clamp(0.85rem, 2.6vw, 1.05rem); padding:6px 4px 2px; letter-spacing:2px; }
+        .char-card .char-desc { font-size:clamp(0.55rem, 1.8vw, 0.72rem); opacity:0.6; padding:0 6px 8px; line-height:1.5; }
+        .char-card:hover { transform:translateY(-4px); }
+        .char-card.selected { border-color:#ffd94d; box-shadow:0 0 22px rgba(255,217,77,0.5); transform:translateY(-4px); }
+        .char-card.boss-card { border-color:rgba(255,68,80,0.5); cursor:not-allowed; }
+        .char-card .tag { position:absolute; top:6px; left:6px; font-size:0.62rem; font-weight:800; padding:2px 8px; border-radius:8px; background:rgba(0,0,0,0.7); }
+        .char-card .tag.gold { background:linear-gradient(135deg,#ffd94d,#ff8a3d); color:#3a2a10; }
+        .char-card .tag.red { background:linear-gradient(135deg,#ff4466,#aa2233); color:#fff; }
+        .char-card .tag.green { background:linear-gradient(135deg,#44ff88,#22aa55); color:#062b16; }
+        .exchange-btn { display:block; width:calc(100% - 12px); margin:0 6px 8px; background:linear-gradient(135deg,#ffd94d,#ff8a3d); border:none; color:#3a2a10; font-weight:800; font-size:clamp(0.65rem, 2vw, 0.8rem); padding:7px 4px; border-radius:8px; cursor:pointer; touch-action:manipulation; }
+        .exchange-btn:active { transform:scale(0.94); }
+        .exchange-btn.owned { background:rgba(68,255,136,0.25); color:#44ff88; border:1px solid rgba(68,255,136,0.5); cursor:default; }
+
+        /* ===== Boss 血条 ===== */
+        #boss-bar-wrap { position:fixed; top:12px; left:50%; transform:translateX(-50%); width:min(72%, 560px); z-index:40; display:none; pointer-events:none; }
+        #boss-bar-wrap .boss-name { text-align:center; color:#ff5d6c; font-weight:800; letter-spacing:3px; font-size:clamp(0.85rem, 3vw, 1.2rem); text-shadow:0 0 18px rgba(255,60,80,0.8); margin-bottom:4px; }
+        #boss-bar-bg { height:16px; background:rgba(0,0,0,0.75); border-radius:10px; overflow:hidden; border:2px solid rgba(255,70,90,0.75); box-shadow:0 0 22px rgba(255,50,70,0.35); }
+        #boss-bar-fill { height:100%; width:100%; background:linear-gradient(90deg, #ff2244, #ff7744, #ffd94d); transition:width 0.18s; }
+
+        /* ===== 跳跃按钮 ===== */
+        #jump-btn {
+            position:absolute; right:24px; bottom:262px;
+            width:clamp(50px, 12vw, 70px); height:clamp(50px, 12vw, 70px);
+            border-radius:50%;
+            background:rgba(60,180,90,0.7);
+            border:2px solid rgba(255,255,255,0.4);
+            color:#fff; font-size:clamp(0.85rem, 3vw, 1.25rem); font-weight:700;
+            display:flex; justify-content:center; align-items:center;
+            pointer-events:auto; touch-action:manipulation;
+            backdrop-filter:blur(4px); user-select:none; -webkit-tap-highlight-color:transparent;
+        }
+        #jump-btn:active { transform:scale(0.9); background:rgba(60,180,90,0.95); }
+        .hud-coins { color:#ffd94d; }
+
         /* 隐藏桌面提示 */
         @media (pointer: coarse) {
             .desktop-only { display:none !important; }
@@ -197,16 +236,42 @@
 
     <!-- 菜单 -->
     <div id="menu">
-        <h1>⚡ 火力突袭</h1>
-        <div class="sub">掩体碰撞 · 手机适配</div>
+        <h1>⚡ FPS · 古惑仔 3D 建模</h1>
+        <div class="sub">掩体碰撞 · 空格跳跃 · 角色 3D 建模展示（玩法版在「星际幸存者」）</div>
+        <div class="char-grid" id="char-grid">
+            <div class="char-card selected" data-char="chen">
+                <span class="tag gold">3D 模型</span>
+                <img src="assets/chars/chen.jpg" alt="陈浩南" onerror="this.style.display='none'">
+                <div class="char-name">陈浩南</div>
+                <div class="char-desc">正面参考图 · 场景中查看 3D 建模</div>
+            </div>
+            <div class="char-card" data-char="shan">
+                <span class="tag gold">3D 模型</span>
+                <img src="assets/chars/shan.jpg" alt="山鸡" onerror="this.style.display='none'">
+                <div class="char-name">山鸡</div>
+                <div class="char-desc">正面参考图 · 场景中查看 3D 建模</div>
+            </div>
+            <div class="char-card" data-char="ba">
+                <span class="tag green">3D 模型</span>
+                <img src="assets/chars/ba.jpg" alt="小结巴" onerror="this.style.display='none'">
+                <div class="char-name">小结巴</div>
+                <div class="char-desc">正面参考图 · 场景中查看 3D 建模</div>
+            </div>
+            <div class="char-card" data-char="crow">
+                <span class="tag red">3D 模型</span>
+                <img src="assets/chars/crow.jpg" alt="乌鸦" onerror="this.style.display='none'">
+                <div class="char-name">乌鸦</div>
+                <div class="char-desc">正面参考图 · 场景中查看 3D 建模</div>
+            </div>
+        </div>
         <button class="btn" id="start-btn">开始游戏</button>
         <div class="controls-info desktop-only">
-            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 &nbsp;|&nbsp; <kbd>鼠标</kbd> 视角<br>
-            <kbd>左键</kbd> 射击 &nbsp;|&nbsp; <kbd>R</kbd> 换弹 &nbsp;|&nbsp; <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 切换武器
+            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动  |  <kbd>鼠标</kbd> 视角  |  <kbd>空格</kbd> 跳跃<br>
+            <kbd>左键</kbd> 射击  |  <kbd>R</kbd> 换弹  |  <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 切换武器
         </div>
         <div class="controls-info mobile-only">
-            👈 左滑移动 &nbsp;|&nbsp; 👉 右滑视角<br>
-            右下 🔫 射击 &nbsp;|&nbsp; 🔄 换弹 &nbsp;|&nbsp; 左下 1/2/3 切换
+            👈 左滑移动  |  👉 右滑视角  |  🦘 跳跃<br>
+            右下 🔫 射击  |  🔄 换弹  |  左下 1/2/3 切换
         </div>
     </div>
 
@@ -216,6 +281,7 @@
             <div class="hud-left">
                 <div class="hud-item">🏆 <span id="score">0</span></div>
                 <div class="hud-item">🌊 <span id="wave">0</span></div>
+                <div class="hud-item" id="partner-info">👫 <span id="partner-name">山鸡</span></div>
             </div>
             <div class="hud-right">
                 <div class="hud-item" style="display:flex;align-items:center;gap:8px;">
@@ -241,6 +307,7 @@
         <div id="look-area"></div>
         <div id="fire-btn">🔥</div>
         <div id="reload-btn">🔄</div>
+        <div id="jump-btn">🦘</div>
         <div id="weapon-btns">
             <div class="wpn-btn active" data-wpn="0">1<br><span style="font-size:0.6em;">手枪</span></div>
             <div class="wpn-btn" data-wpn="1">2<br><span style="font-size:0.6em;">冲锋</span></div>
@@ -288,6 +355,29 @@
         const finalScore = document.getElementById('final-score');
         const finalWave = document.getElementById('final-wave');
         const restartBtn = document.getElementById('restart-btn');
+        const partnerNameEl = document.getElementById('partner-name');
+        const jumpBtnEl = document.getElementById('jump-btn');
+
+        // ----- 古惑仔 · 3D 建模展示（选择决定场景中展示的 3D 模型） -----
+        const SAVE_KEY = 'ghz_fps_model';
+        const save = Object.assign(
+            { char: 'chen' },
+            (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch (e) { return {}; } })()
+        );
+        function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+        function selectChar(key) {
+            save.char = key;
+            persist();
+            document.querySelectorAll('.char-card').forEach(c => {
+                c.classList.toggle('selected', c.dataset.char === key);
+            });
+            const names = { chen: '陈浩南', shan: '山鸡', ba: '小结巴', crow: '乌鸦' };
+            if (partnerNameEl) partnerNameEl.textContent = names[key] || '陈浩南';
+        }
+        document.querySelectorAll('.char-card').forEach(c => {
+            c.addEventListener('click', () => selectChar(c.dataset.char));
+        });
+        selectChar(save.char || 'chen');
         const touchControls = document.getElementById('touch-controls');
         const joystickArea = document.getElementById('joystick-area');
         const lookArea = document.getElementById('look-area');
@@ -749,6 +839,8 @@
             yaw: 0,
             pitch: 0,
             shootCooldown: 0,
+            velY: 0,
+            onGround: true,
             enemies: [],
             bullets: [],
             pickups: [],
@@ -883,6 +975,236 @@
             };
         }
 
+        // ============================================================
+        //  ★ 古惑仔人形建模：打手 / 乌鸦 BOSS / 伙伴（山鸡·小结巴·陈浩南）
+        //    几何烘焙一次，实例只 clone 材质，保证受击闪白独立
+        // ============================================================
+        function cloneGroupWithMats(group) {
+            const g = group.clone();
+            const matMap = new Map();
+            g.traverse(function (o) {
+                if (!o.isMesh) return;
+                let m = matMap.get(o.material);
+                if (!m) { m = o.material.clone(); matMap.set(o.material, m); }
+                o.material = m;
+            });
+            return g;
+        }
+
+        const GANGSTER_CACHE = {};
+        function buildGangsterBase(pal) {
+            const key = 'g_' + pal.key;
+            if (GANGSTER_CACHE[key]) return GANGSTER_CACHE[key];
+            const parts = [];
+            const jacket = M(key + '_jk', pal.jacket, { roughness: 0.62, metalness: 0.1 });
+            const jacket2 = M(key + '_jk2', pal.jacket2 || pal.jacket, { roughness: 0.66, metalness: 0.08 });
+            const shirt = M(key + '_shirt', pal.shirt, { roughness: 0.8 });
+            const skin = M(key + '_skin', pal.skin, { roughness: 0.62, metalness: 0.02 });
+            const hair = M(key + '_hair', pal.hair, { roughness: 0.55, metalness: 0.12 });
+            const pants = M(key + '_pants', pal.pants, { roughness: 0.72, metalness: 0.06 });
+            const shoe = M(key + '_shoe', pal.shoe, { roughness: 0.45, metalness: 0.25 });
+            const accent = M(key + '_acc', pal.accent, { roughness: 0.35, metalness: 0.7, emissive: pal.accent, emissiveIntensity: 0.12 });
+            const dark = M(key + '_dk', 0x14161c, { roughness: 0.5, metalness: 0.35 });
+
+            // —— 腿（大腿/膝盖/小腿/鞋）——
+            for (let s = -1; s <= 1; s += 2) {
+                parts.push(P(gCyl(0.075, 0.095, 0.34, 10, 2), pants, [s * 0.105, -0.20, 0], [0, 0, s * 0.05]));
+                parts.push(P(gSph(0.075, 10, 8), pants, [s * 0.115, -0.385, 0.012]));
+                parts.push(P(gCyl(0.055, 0.072, 0.32, 10, 2), pants, [s * 0.125, -0.565, -0.01], [0.14, 0, 0]));
+                parts.push(P(gBox(0.115, 0.075, 0.235, 1, 1, 1), shoe, [s * 0.13, -0.745, 0.045], [0, 0, 0]));
+                parts.push(P(gBox(0.12, 0.03, 0.1, 1, 1, 1), dark, [s * 0.13, -0.795, 0.115]));
+            }
+            // —— 躯干（西装外套 + 衬衫 + 腰带）——
+            parts.push(P(gBox(0.34, 0.42, 0.21, 2, 3, 2), jacket, [0, -0.03, 0], [0, 0, 0], [1, 1, 1]));
+            parts.push(P(gBox(0.30, 0.30, 0.16, 1, 1, 1), jacket2, [0, -0.06, -0.055]));
+            parts.push(P(gBox(0.115, 0.30, 0.02, 1, 2, 1), shirt, [0, -0.02, 0.112]));
+            // 衣领
+            for (let s = -1; s <= 1; s += 2) {
+                parts.push(P(gBox(0.115, 0.115, 0.03, 1, 1, 1), jacket2, [s * 0.082, 0.145, 0.105], [0, 0, s * 0.55]));
+            }
+            // 腰带
+            parts.push(P(gBox(0.315, 0.05, 0.2, 1, 1, 1), dark, [0, -0.225, 0]));
+            parts.push(P(gBox(0.055, 0.038, 0.02, 1, 1, 1), accent, [0, -0.225, 0.106]));
+            // 金链
+            parts.push(P(gTor(0.075, 0.011, 6, 16), accent, [0, 0.105, 0.105], [1.25, 0, 0]));
+            parts.push(P(gSph(0.022, 8, 6), accent, [0, 0.028, 0.125]));
+
+            // —— 肩 + 手臂 ——
+            for (let s = -1; s <= 1; s += 2) {
+                parts.push(P(gSph(0.088, 12, 9), jacket, [s * 0.215, 0.135, 0]));
+                parts.push(P(gCyl(0.05, 0.062, 0.27, 9, 2), jacket, [s * 0.262, -0.025, 0.012], [0.12, 0, s * 0.16]));
+                parts.push(P(gSph(0.05, 8, 7), jacket2, [s * 0.296, -0.168, 0.03]));
+                parts.push(P(gCyl(0.038, 0.048, 0.25, 9, 2), jacket2, [s * 0.318, -0.305, 0.062], [-0.32, 0, s * 0.08]));
+                parts.push(P(gSph(0.055, 10, 8), skin, [s * 0.335, -0.455, 0.115]));
+            }
+
+            // —— 头 ——
+            parts.push(P(gCyl(0.055, 0.062, 0.09, 8, 1), skin, [0, 0.205, 0.005]));
+            parts.push(P(gSph(0.112, 18, 14), skin, [0, 0.325, 0.012], [0, 0, 0], [0.92, 1.06, 0.98]));
+            parts.push(P(gBox(0.055, 0.045, 0.055, 1, 1, 1), skin, [0, 0.302, 0.108]));
+            // 耳
+            for (let s = -1; s <= 1; s += 2) {
+                parts.push(P(gSph(0.028, 8, 6), skin, [s * 0.104, 0.33, 0.012], [0, 0, 0], [0.55, 1, 0.8]));
+            }
+            // 发型：短发或长发
+            if (pal.longHair) {
+                parts.push(P(gSph(0.118, 14, 12), hair, [0, 0.35, -0.008], [0, 0, 0], [1, 0.92, 1]));
+                for (let s = -1; s <= 1; s += 2) {
+                    parts.push(P(gBox(0.05, 0.19, 0.1, 1, 2, 1), hair, [s * 0.108, 0.245, -0.03], [0.12, 0, s * 0.12]));
+                }
+                parts.push(P(gBox(0.16, 0.21, 0.075, 1, 2, 1), hair, [0, 0.225, -0.098], [0.16, 0, 0]));
+            } else {
+                parts.push(P(gSph(0.113, 14, 12), hair, [0, 0.362, -0.005], [0, 0, 0], [1, 0.78, 1]));
+                // 短发碎发
+                for (let i = 0; i < 5; i++) {
+                    const a = -1.0 + i * 0.5;
+                    parts.push(P(gCone(0.02, 0.085, 5), hair, [Math.sin(a) * 0.085, 0.435, 0.02 + Math.cos(a) * 0.07], [a * 0.55, 0, a * 0.4]));
+                }
+            }
+            // 墨镜 / 眼睛
+            if (pal.sunglasses) {
+                for (let s = -1; s <= 1; s += 2) {
+                    parts.push(P(gBox(0.072, 0.038, 0.016, 1, 1, 1), dark, [s * 0.042, 0.345, 0.102], [0, s * 0.18, 0]));
+                }
+                parts.push(P(gBox(0.035, 0.012, 0.012, 1, 1, 1), dark, [0, 0.348, 0.106]));
+            } else {
+                for (let s = -1; s <= 1; s += 2) {
+                    parts.push(P(gSph(0.014, 8, 6), dark, [s * 0.042, 0.352, 0.104]));
+                }
+                parts.push(P(gBox(0.062, 0.012, 0.012, 1, 1, 1), M(key + '_mouth', 0x7a4a42, { roughness: 0.6 }), [0, 0.278, 0.108]));
+            }
+
+            const group = bake(parts);
+            jacket.userData = { role: 'accent' };
+            const out = { group: group, accent: jacket };
+            GANGSTER_CACHE[key] = out;
+            return out;
+        }
+
+        // —— 乌鸦 BOSS：长风衣 + 翅膀 + 红瞳 + 利爪 ——
+        let CROW_BASE = null;
+        function buildCrowBase() {
+            if (CROW_BASE) return CROW_BASE;
+            const parts = [];
+            const coat = M('crow_coat', 0x16121c, { roughness: 0.55, metalness: 0.18 });
+            const coat2 = M('crow_coat2', 0x241a2c, { roughness: 0.6, metalness: 0.12 });
+            const skin = M('crow_skin', 0xd8c0b0, { roughness: 0.55 });
+            const hair = M('crow_hair', 0x0c0a10, { roughness: 0.35, metalness: 0.3 });
+            const red = M('crow_red', 0xff2033, { roughness: 0.3, emissive: 0xff1122, emissiveIntensity: 1.6 });
+            const gold = M('crow_gold', 0xd8a23c, { roughness: 0.32, metalness: 0.82, emissive: 0x886611, emissiveIntensity: 0.18 });
+            const wing = M('crow_wing', 0x1a1424, { roughness: 0.5, metalness: 0.22, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
+            const dark = M('crow_dark', 0x100c16, { roughness: 0.5, metalness: 0.3 });
+
+            // 腿 + 靴
+            for (let s = -1; s <= 1; s += 2) {
+                parts.push(P(gCyl(0.085, 0.105, 0.38, 10, 2), coat2, [s * 0.115, -0.22, 0]));
+                parts.push(P(gSph(0.08, 10, 8), coat2, [s * 0.125, -0.43, 0.012]));
+                parts.push(P(gCyl(0.062, 0.08, 0.34, 10, 2), dark, [s * 0.135, -0.63, -0.01], [0.12, 0, 0]));
+                parts.push(P(gBox(0.135, 0.1, 0.27, 1, 1, 1), dark, [s * 0.14, -0.83, 0.055]));
+                parts.push(P(gCone(0.035, 0.08, 5), gold, [s * 0.14, -0.8, 0.2], [1.57, 0, 0]));
+            }
+            // 长风衣（上窄下宽）
+            parts.push(P(gCyl(0.36, 0.62, 0.95, 14, 3), coat, [0, -0.32, 0]));
+            parts.push(P(gBox(0.42, 0.48, 0.26, 2, 3, 2), coat2, [0, 0.05, 0]));
+            // 前襟红衬
+            parts.push(P(gBox(0.13, 0.62, 0.025, 1, 3, 1), M('crow_lining', 0x7a1420, { roughness: 0.5, emissive: 0x550a12, emissiveIntensity: 0.25 }), [0, -0.14, 0.145]));
+            // 高领
+            for (let s = -1; s <= 1; s += 2) {
+                parts.push(P(gBox(0.135, 0.17, 0.05, 1, 1, 1), coat, [s * 0.1, 0.225, 0.02], [0, 0, s * 0.42]));
+            }
+            // 金扣 + 金链 + 胸章
+            for (let i = 0; i < 3; i++) parts.push(P(gSph(0.024, 8, 6), gold, [0.09, 0.1 - i * 0.14, 0.142]));
+            parts.push(P(gTor(0.085, 0.013, 6, 16), gold, [0, 0.125, 0.125], [1.25, 0, 0]));
+            parts.push(P(gTor(0.055, 0.012, 6, 14), red, [-0.135, 0.09, 0.142]));
+            parts.push(P(gSph(0.03, 8, 6), red, [-0.135, 0.09, 0.155]));
+
+            // 肩甲 + 手臂 + 利爪
+            for (let s = -1; s <= 1; s += 2) {
+                parts.push(P(gSph(0.125, 12, 9), coat, [s * 0.275, 0.19, 0]));
+                parts.push(P(gBox(0.16, 0.09, 0.17, 1, 1, 1), dark, [s * 0.315, 0.235, 0], [0, 0, s * 0.35]));
+                parts.push(P(gCyl(0.058, 0.072, 0.31, 9, 2), coat, [s * 0.345, -0.005, 0.012], [0.1, 0, s * 0.14]));
+                parts.push(P(gSph(0.058, 8, 7), coat2, [s * 0.382, -0.175, 0.03]));
+                parts.push(P(gCyl(0.042, 0.055, 0.28, 9, 2), coat2, [s * 0.408, -0.335, 0.062], [-0.3, 0, s * 0.06]));
+                parts.push(P(gSph(0.062, 10, 8), dark, [s * 0.428, -0.5, 0.118]));
+                for (let i = 0; i < 3; i++) {
+                    parts.push(P(gCone(0.016, 0.115, 5), gold, [s * 0.428 + (i - 1) * 0.032, -0.585, 0.155], [2.6, 0, 0]));
+                }
+            }
+
+            // 头：惨白脸 + 背头 + 红瞳墨镜
+            parts.push(P(gCyl(0.062, 0.07, 0.1, 8, 1), skin, [0, 0.29, 0.005]));
+            parts.push(P(gSph(0.125, 18, 14), skin, [0, 0.425, 0.012], [0, 0, 0], [0.9, 1.08, 1]));
+            parts.push(P(gBox(0.06, 0.05, 0.06, 1, 1, 1), skin, [0, 0.4, 0.122]));
+            parts.push(P(gSph(0.128, 14, 12), hair, [0, 0.462, -0.03], [0, 0, 0], [1, 0.72, 1.06]));
+            parts.push(P(gBox(0.155, 0.1, 0.13, 1, 1, 1), hair, [0, 0.475, -0.095], [0.35, 0, 0]));
+            for (let s = -1; s <= 1; s += 2) {
+                parts.push(P(gBox(0.078, 0.042, 0.018, 1, 1, 1), dark, [s * 0.046, 0.448, 0.112], [0, s * 0.2, 0]));
+                parts.push(P(gSph(0.02, 8, 6), red, [s * 0.046, 0.448, 0.122]));
+            }
+            parts.push(P(gBox(0.04, 0.012, 0.012, 1, 1, 1), dark, [0, 0.452, 0.118]));
+            // 伤疤
+            parts.push(P(gBox(0.012, 0.075, 0.008, 1, 1, 1), red, [0.062, 0.415, 0.115], [0, 0, 0.25]));
+
+            // 翅膀（左右各 5 根飞羽）
+            for (let s = -1; s <= 1; s += 2) {
+                for (let i = 0; i < 5; i++) {
+                    const len = 0.52 - i * 0.055;
+                    parts.push(P(gBox(len, 0.014, 0.17, 3, 1, 1), wing,
+                        [s * (0.33 + i * 0.115), 0.22 + i * 0.075, -0.13 - i * 0.062],
+                        [0.12, s * (0.55 + i * 0.17), s * (0.42 + i * 0.12)]));
+                }
+                parts.push(P(gBox(0.3, 0.02, 0.13, 2, 1, 1), dark, [s * 0.31, 0.315, -0.115], [0.1, s * 0.5, s * 0.32]));
+            }
+
+            const group = bake(parts);
+            coat.userData = { role: 'accent' };
+            CROW_BASE = { group: group, accent: coat };
+            return CROW_BASE;
+        }
+
+        const GANGSTER_PAL = {
+            thug:  { key: 'thug',  jacket: 0x3a3f4c, jacket2: 0x2b2f3a, shirt: 0xc9c2b2, skin: 0xd8b090, hair: 0x1c1712, pants: 0x2e323c, shoe: 0x17181c, accent: 0xff4433, sunglasses: true },
+            shan:  { key: 'shan',  jacket: 0xd8641e, jacket2: 0xb04d12, shirt: 0xffe9c2, skin: 0xd8a878, hair: 0x241a10, pants: 0x2b2b33, shoe: 0x1c1c22, accent: 0xffc233, sunglasses: true },
+            ba:    { key: 'ba',    jacket: 0xe0488a, jacket2: 0xb02d66, shirt: 0xffd7e8, skin: 0xf0c8a8, hair: 0x2a1812, pants: 0x33283c, shoe: 0x1e1a24, accent: 0x66e0ff, sunglasses: false, longHair: true },
+            chen:  { key: 'chen',  jacket: 0x22262e, jacket2: 0x181b21, shirt: 0xe8e4d8, skin: 0xdcb08c, hair: 0x17120c, pants: 0x262a32, shoe: 0x141519, accent: 0xffb020, sunglasses: true },
+        };
+
+        // ----- 建模展示伙伴（选中的 3D 模型跟在身边，纯展示） -----
+        let companion = null;
+        function spawnCompanion() {
+            if (companion) { scene.remove(companion.mesh); companion = null; }
+            const kind = save.char || 'chen';
+            let group;
+            if (kind === 'crow') {
+                group = cloneGroupWithMats(buildCrowBase().group);
+                group.scale.setScalar(0.85);
+            } else {
+                group = cloneGroupWithMats(buildGangsterBase(GANGSTER_PAL[kind] || GANGSTER_PAL.chen).group);
+                group.scale.setScalar(0.94);
+            }
+            group.position.copy(playerPos);
+            group.position.y = 0;
+            scene.add(group);
+            companion = {
+                mesh: group,
+                kind: kind,
+                name: { chen: '陈浩南', shan: '山鸡', ba: '小结巴', crow: '乌鸦' }[kind] || '陈浩南',
+            };
+            if (partnerNameEl) partnerNameEl.textContent = companion.name;
+        }
+
+        function updateCompanion(delta) {
+            if (!companion) return;
+            const yaw = state.yaw;
+            const targetX = playerPos.x + Math.cos(yaw) * 1.45 + Math.sin(yaw) * 1.7;
+            const targetZ = playerPos.z - Math.sin(yaw) * 1.45 + Math.cos(yaw) * 1.7;
+            const m = companion.mesh;
+            m.position.x += (targetX - m.position.x) * Math.min(1, delta * 5);
+            m.position.z += (targetZ - m.position.z) * Math.min(1, delta * 5);
+            m.position.y = Math.sin(performance.now() * 0.004) * 0.035;
+            m.rotation.y = yaw;
+        }
+
         // ----- 子弹 (同之前) -----
         function createBullet(origin, dir, damage) {
             const mat = new THREE.MeshStandardMaterial({ color: 0x66ddff, emissive: 0x66ddff, emissiveIntensity: 2 });
@@ -983,6 +1305,7 @@
         let enemiesPerWave = 4;
         let spawnTimer = 0;
         let waveDelay = 1.5;
+        let gameStarted = false;
 
         // ----- UI更新 -----
         function updateUI() {
@@ -999,20 +1322,24 @@
         }
 
         // ----- 波次 -----
+        function banner(html, color, dur) {
+            const div = document.createElement('div');
+            div.style.cssText =
+                'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:' + (color || '#fff') + ';font-size:clamp(1.5rem,6vw,2.8rem);font-weight:700;text-shadow:0 0 40px rgba(0,0,0,0.9);pointer-events:none;z-index:50;opacity:0;transition:opacity 0.4s;text-align:center;';
+            div.innerHTML = html;
+            document.body.appendChild(div);
+            requestAnimationFrame(() => div.style.opacity = '1');
+            setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 500); }, dur || 1500);
+        }
+
         function spawnWave() {
             waveCount++;
             state.wave = waveCount;
-            enemiesPerWave = Math.min(4 + waveCount * 2, 22);
+            enemiesPerWave = Math.min(5 + waveCount * 2, 26);
             enemiesSpawned = 0;
             waveActive = true;
             spawnTimer = 0;
-            const div = document.createElement('div');
-            div.style.cssText =
-                'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-size:clamp(1.5rem,6vw,2.8rem);font-weight:700;text-shadow:0 0 40px rgba(0,0,0,0.9);pointer-events:none;z-index:50;opacity:0;transition:opacity 0.4s;';
-            div.innerHTML = `第 ${waveCount} 波 <span style="display:block;font-size:clamp(0.8rem,3vw,1.2rem);opacity:0.6;">${enemiesPerWave} 个敌人</span>`;
-            document.body.appendChild(div);
-            requestAnimationFrame(() => div.style.opacity = '1');
-            setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 500); }, 1500);
+            banner(`第 ${waveCount} 波 <span style="display:block;font-size:clamp(0.8rem,3vw,1.2rem);opacity:0.6;">${enemiesPerWave} 个敌人</span>`, '#fff', 1500);
             updateUI();
         }
 
@@ -1168,7 +1495,10 @@
             oldPlayerPos.set(0, 1.7, 0);
             state.yaw = 0;
             state.pitch = 0;
+            state.velY = 0;
+            state.onGround = true;
             gameOverEl.classList.remove('active');
+            spawnCompanion();
             updateUI();
             setTimeout(() => spawnWave(), 500);
         }
@@ -1202,7 +1532,7 @@
                     break;
                 case 'Space':
                     e.preventDefault();
-                    if (!state.isGameOver) shoot();
+                    if (!state.isGameOver) jump();
                     break;
             }
         });
@@ -1343,6 +1673,16 @@
             startReload();
         });
 
+        // 跳跃按钮（手机）
+        jumpBtnEl.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            jump();
+        }, { passive: false });
+        jumpBtnEl.addEventListener('mousedown', (e) => {
+            if (isMobile) return;
+            jump();
+        });
+
         wpnBtns.forEach((btn) => {
             const idx = parseInt(btn.dataset.wpn);
             btn.addEventListener('touchstart', (e) => {
@@ -1360,6 +1700,8 @@
             menuEl.style.display = 'none';
             hudEl.style.display = 'block';
             crosshairEl.style.display = 'block';
+            gameStarted = true;
+            spawnCompanion();
             if (isMobile) {
                 touchControls.classList.add('active');
                 // 手机不需要鼠标锁定
@@ -1380,8 +1722,19 @@
         restartBtn.addEventListener('click', restart);
         document.addEventListener('contextmenu', e => e.preventDefault());
 
+        // ----- 跳跃 -----
+        const GRAVITY = 22;
+        const JUMP_VEL = 7.6;
+        function jump() {
+            if (state.onGround && !state.isGameOver) {
+                state.velY = JUMP_VEL;
+                state.onGround = false;
+            }
+        }
+
         // ----- 主循环更新 (含碰撞) -----
         function updateGame(delta) {
+            if (!gameStarted) return;
             if (state.isGameOver) return;
 
             // ----- 移动 (键盘 + 触摸) -----
@@ -1429,6 +1782,15 @@
                         resolveCollision(playerPos, 0.5, oldPos);
                     }
                 }
+            }
+
+            // ----- 跳跃物理 -----
+            playerPos.y += state.velY * delta;
+            state.velY -= GRAVITY * delta;
+            if (playerPos.y <= 1.7) {
+                playerPos.y = 1.7;
+                state.velY = 0;
+                state.onGround = true;
             }
 
             // 相机旋转
@@ -1622,6 +1984,9 @@
                     } catch (e) {}
                 }
             }
+
+            // ----- 建模展示伙伴 -----
+            updateCompanion(delta);
 
             // ----- 粒子 -----
             for (let i = particles.length - 1; i >= 0; i--) {

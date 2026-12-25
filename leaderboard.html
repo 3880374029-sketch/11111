@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏆 分数排行榜 · 游戏合集</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --gold: #f9d78c;
+    --gold-soft: rgba(249, 215, 140, 0.55);
+    --cyan: #00d4ff;
+    --bg: #070b16;
+    --card: rgba(18, 26, 46, 0.82);
+    --line: rgba(255, 255, 255, 0.08);
+    --text: #e8e6f0;
+    --muted: rgba(232, 230, 240, 0.5);
+  }
+  html, body { min-height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(ellipse at 15% 0%, rgba(0, 212, 255, 0.14), transparent 55%),
+      radial-gradient(ellipse at 85% 10%, rgba(249, 215, 140, 0.10), transparent 50%),
+      radial-gradient(ellipse at 50% 110%, rgba(124, 77, 255, 0.12), transparent 55%),
+      var(--bg);
+    background-attachment: fixed;
+    padding: 28px 16px 60px;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+
+  /* ===== 顶部 ===== */
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap; margin-bottom: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .trophy {
+    width: 52px; height: 52px; border-radius: 16px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 28px;
+    background: linear-gradient(135deg, rgba(249,215,140,0.22), rgba(0,212,255,0.10));
+    border: 1px solid rgba(249,215,140,0.35);
+    box-shadow: 0 0 30px rgba(249,215,140,0.14);
+  }
+  .brand h1 {
+    font-size: 24px; letter-spacing: 2px; font-weight: 800;
+    background: linear-gradient(90deg, #fff2cc, #f9d78c 45%, #7be3ff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .brand p { font-size: 12px; color: var(--muted); margin-top: 3px; letter-spacing: 1px; }
+  .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .who {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 30px; font-size: 13px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--line);
+    color: rgba(232,230,240,0.75); max-width: 230px;
+  }
+  .who img { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,212,255,0.4); }
+  .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-link {
+    display: inline-block; padding: 7px 16px; border-radius: 30px;
+    font-size: 13px; text-decoration: none; cursor: pointer; font-family: inherit;
+    color: var(--cyan); background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.28); transition: 0.2s; white-space: nowrap;
+  }
+  .btn-link:hover { background: rgba(0,212,255,0.18); border-color: var(--cyan); }
+  .btn-link.gold { color: var(--gold); background: rgba(249,215,140,0.08); border-color: rgba(249,215,140,0.3); }
+  .btn-link.gold:hover { background: rgba(249,215,140,0.18); border-color: var(--gold); }
+  .btn-link.ghost { color: var(--muted); background: rgba(255,255,255,0.03); border-color: var(--line); }
+  .btn-link.ghost:hover { color: var(--text); border-color: rgba(255,255,255,0.25); }
+
+  /* ===== 筛选面板 ===== */
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+    padding: 18px 20px; margin-bottom: 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    backdrop-filter: blur(10px);
+  }
+  .filter-row { display: flex; align-items: flex-start; gap: 14px; padding: 9px 0; }
+  .filter-row + .filter-row { border-top: 1px dashed rgba(255,255,255,0.06); }
+  .filter-label {
+    width: 52px; flex-shrink: 0; padding-top: 7px;
+    font-size: 12px; letter-spacing: 2px; color: var(--muted);
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
+  .chip {
+    padding: 6px 15px; border-radius: 30px; cursor: pointer;
+    font-family: inherit; font-size: 13px; color: rgba(232,230,240,0.68);
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.09);
+    transition: 0.18s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .chip:hover { color: var(--text); border-color: rgba(255,255,255,0.25); }
+  .chip.active {
+    color: #0b1020; font-weight: 700;
+    background: linear-gradient(135deg, #fff0c2, #f9d78c);
+    border-color: #f9d78c; box-shadow: 0 0 18px rgba(249,215,140,0.3);
+  }
+  .chip .soon {
+    font-size: 10px; font-weight: 400; opacity: 0.55; padding: 1px 5px;
+    border: 1px solid currentColor; border-radius: 8px;
+  }
+  .chip.active .soon { opacity: 0.7; }
+
+  /* ===== 榜单 ===== */
+  .board-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 12px; padding: 0 4px;
+  }
+  .board-title { font-size: 15px; font-weight: 700; color: var(--gold); letter-spacing: 1px; }
+  .board-sub { font-size: 12px; color: var(--muted); }
+  .board-sub b { color: var(--cyan); font-weight: 600; }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 4px 14px;
+    font-size: 11.5px; color: rgba(232,230,240,0.42); line-height: 1.7;
+  }
+  .legend b { color: var(--gold-soft); font-weight: 600; }
+
+  .table-wrap {
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+    overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+  }
+  .thead, .trow {
+    display: grid;
+    grid-template-columns: 70px minmax(120px, 1.6fr) 100px 78px 78px 100px 104px;
+    align-items: center; gap: 8px; padding: 0 18px;
+  }
+  .thead {
+    height: 42px; font-size: 11.5px; letter-spacing: 1.5px;
+    color: rgba(232,230,240,0.42); background: rgba(255,255,255,0.025);
+    border-bottom: 1px solid var(--line);
+  }
+  .trow {
+    min-height: 56px; padding-top: 9px; padding-bottom: 9px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 14px; transition: background 0.15s;
+  }
+  .trow:last-child { border-bottom: none; }
+  .trow:hover { background: rgba(255,255,255,0.025); }
+  .c-rank { font-weight: 800; font-size: 16px; color: rgba(232,230,240,0.55); display: flex; align-items: center; gap: 4px; }
+  .c-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .c-name .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .c-name .me-tag {
+    font-size: 10px; padding: 1px 6px; border-radius: 8px; flex-shrink: 0;
+    color: #0b1020; background: var(--gold); font-weight: 700;
+  }
+  .c-score { font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .c-num { color: rgba(232,230,240,0.72); font-variant-numeric: tabular-nums; }
+  .c-time { color: rgba(232,230,240,0.38); font-size: 11.5px; white-space: nowrap; }
+
+  /* 前三名 */
+  .trow.top1 {
+    background: linear-gradient(90deg, rgba(249,215,140,0.13), rgba(249,215,140,0.02));
+    box-shadow: inset 3px 0 0 #f9d78c;
+  }
+  .trow.top2 {
+    background: linear-gradient(90deg, rgba(200,214,235,0.10), rgba(200,214,235,0.015));
+    box-shadow: inset 3px 0 0 #c8d6eb;
+  }
+  .trow.top3 {
+    background: linear-gradient(90deg, rgba(222,150,100,0.10), rgba(222,150,100,0.015));
+    box-shadow: inset 3px 0 0 #de9664;
+  }
+  .trow.top1 .c-rank { color: #f9d78c; }
+  .trow.top2 .c-rank { color: #c8d6eb; }
+  .trow.top3 .c-rank { color: #de9664; }
+  .trow.top1 .c-name .nm { color: #fff3d1; }
+  /* 当前用户 */
+  .trow.is-me {
+    background: linear-gradient(90deg, rgba(0,212,255,0.14), rgba(0,212,255,0.03));
+    box-shadow: inset 3px 0 0 var(--cyan);
+  }
+  .trow.is-me .c-name .nm { color: #b8f1ff; }
+
+  /* 状态提示 */
+  .state {
+    padding: 52px 20px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.9;
+  }
+  .state .big { font-size: 40px; display: block; margin-bottom: 10px; opacity: 0.8; }
+  .state .sub { font-size: 12px; opacity: 0.7; }
+  .state.error { color: #ff9d9d; }
+  .state .retry { margin-top: 14px; }
+  .spinner {
+    width: 30px; height: 30px; margin: 0 auto 12px; border-radius: 50%;
+    border: 3px solid rgba(0,212,255,0.15); border-top-color: var(--cyan);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  footer.note {
+    margin-top: 18px; text-align: center; font-size: 11.5px;
+    color: rgba(232,230,240,0.3); line-height: 1.9;
+  }
+
+  /* ===== 窄屏 ===== */
+  @media (max-width: 760px) {
+    body { padding: 18px 10px 44px; }
+    .brand h1 { font-size: 20px; }
+    .brand .trophy { width: 44px; height: 44px; font-size: 24px; border-radius: 13px; }
+    .panel { padding: 12px 12px; border-radius: 16px; }
+    .filter-row { gap: 8px; padding: 8px 0; }
+    .filter-label { width: 40px; padding-top: 6px; letter-spacing: 1px; }
+    .chip { padding: 5px 11px; font-size: 12px; }
+    .table-wrap { border-radius: 16px; }
+    .thead { display: none; }
+    .trow {
+      grid-template-columns: 34px minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "rank name score score"
+        "rank wave kills surv";
+      row-gap: 4px; column-gap: 7px; padding: 11px 13px;
+    }
+    .c-rank { grid-area: rank; font-size: 15px; align-self: center; flex-direction: column; gap: 0; line-height: 1.15; }
+    .c-rank span:last-child { font-size: 10px; opacity: 0.6; }
+    .c-name { grid-area: name; }
+    .c-score { grid-area: score; justify-self: end; font-size: 15px; }
+    .c-wave { grid-area: wave; }
+    .c-kills { grid-area: kills; }
+    .c-survived { grid-area: surv; }
+    .c-time { display: none; }
+    .c-wave, .c-kills, .c-survived { font-size: 11px; color: rgba(232,230,240,0.42); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .c-wave::before { content: "波次 "; }
+    .c-kills::before { content: "击杀 "; }
+    .c-survived::before { content: "存活 "; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <div class="trophy">🏆</div>
+      <div>
+        <h1>分数排行榜</h1>
+        <p>各游戏 · 各模式 · 各难度 · 最高成绩</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="who" id="whoBox" style="display:none"></span>
+      <a class="btn-link ghost" href="index.html">← 返回首页</a>
+      <a class="btn-link gold" id="playBtn" href="defender.html">去挑战 ›</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="filter-row">
+      <div class="filter-label">游戏</div>
+      <div class="chips" id="gameChips"></div>
+    </div>
+    <div class="filter-row">
+      <div class="filter-label">模式</div>
+      <div class="chips" id="modeChips"></div>
+    </div>
+    <div class="filter-row">
+      <div class="filter-label">难度</div>
+      <div class="chips" id="diffChips"></div>
+    </div>
+  </div>
+
+  <div class="board-head">
+    <div class="board-title" id="boardTitle">—</div>
+    <div class="board-sub" id="boardSub"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+
+  <div class="table-wrap">
+    <div class="thead" id="thead"></div>
+    <div id="boardBody"></div>
+  </div>
+
+  <footer class="note" id="footNote">
+    榜单公开可查，只显示昵称与成绩，不显示邮箱或其他账号信息 · 登录后游玩会自动同步更高成绩
+  </footer>
+</div>
+
+<!-- 依赖顺序：SDK → 配置 → 认证模块 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---------- 可切换的游戏 / 模式 / 难度 ----------
+  // game 值必须与各游戏上报时使用的 game 字段一致
+  var GAMES = [
+    { id: 'defender', name: '星际守卫战', icon: '🚀', href: 'defender.html', ready: true },
+    { id: 'survivor', name: '星际幸存者', icon: '✨', href: 'survivor.html', ready: true },
+    { id: 'fps',      name: '第一人称射击', icon: '🎯', href: 'fps.html', ready: false }
+  ];
+  // 各游戏的模式列表；只有已接入云端的模式才可查询
+  var MODES_BY_GAME = {
+    defender: [
+      { id: 'classic', name: '经典战役' },
+      { id: 'endless', name: '无尽模式' },
+      { id: 'timed',   name: '限时挑战' }
+    ],
+    survivor: [
+      { id: 'classic', name: '经典生存' },
+      { id: 'endless', name: '无尽杀戮' },
+      { id: 'timed',   name: '限时挑战' },
+      { id: 'defend',  name: '守护核心' },
+      { id: 'bullethell', name: '弹幕地狱' },
+      { id: 'speedster', name: '极速追击' },
+      { id: 'bossrush', name: 'Boss Rush' },
+      { id: 'powerup', name: '道具狂欢' },
+      { id: 'dark',    name: '暗影突袭' },
+      { id: 'chaos',   name: '混沌风暴' },
+      { id: 'plane',   name: '飞机经典' },
+      { id: 'planeBoss', name: '飞机Boss' }
+    ],
+    fps: [
+      { id: 'classic', name: '经典射击' }
+    ]
+  };
+  var DIFFS = [
+    { id: 'easy', name: '简单' },
+    { id: 'normal', name: '普通' },
+    { id: 'hard', name: '困难' }
+  ];
+  // 已接入云端上报的游戏（fps 尚未接入，占位提示）
+  var READY_GAMES = { defender: true, survivor: true };
+
+  var state = { game: 'defender', mode: 'classic', diff: 'normal' };
+  var reqSeq = 0;
+  var loading = false;
+
+  var gameChips = document.getElementById('gameChips');
+  var modeChips = document.getElementById('modeChips');
+  var diffChips = document.getElementById('diffChips');
+  var thead = document.getElementById('thead');
+  var boardBody = document.getElementById('boardBody');
+  var boardTitle = document.getElementById('boardTitle');
+  var boardSub = document.getElementById('boardSub');
+  var legend = document.getElementById('legend');
+  var playBtn = document.getElementById('playBtn');
+  var whoBox = document.getElementById('whoBox');
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+
+  function modesOf(game) { return MODES_BY_GAME[game] || []; }
+  function gameOf(id) { for (var i = 0; i < GAMES.length; i++) if (GAMES[i].id === id) return GAMES[i]; return GAMES[0]; }
+  function modeName(game, id) { var ms = modesOf(game); for (var i = 0; i < ms.length; i++) if (ms[i].id === id) return ms[i].name; return id; }
+  function diffName(id) { for (var i = 0; i < DIFFS.length; i++) if (DIFFS[i].id === id) return DIFFS[i].name; return id; }
+
+  // ---------- 筛选按钮 ----------
+  function buildChips() {
+    clear(gameChips);
+    GAMES.forEach(function (g) {
+      var b = el('button', 'chip' + (state.game === g.id ? ' active' : ''));
+      b.type = 'button';
+      b.appendChild(document.createTextNode(g.icon + ' ' + g.name));
+      if (!READY_GAMES[g.id]) b.appendChild(el('span', 'soon', '即将开放'));
+      b.setAttribute('data-game', g.id);
+      b.addEventListener('click', function () { setGame(g.id); });
+      gameChips.appendChild(b);
+    });
+    clear(modeChips);
+    modesOf(state.game).forEach(function (m) {
+      var b = el('button', 'chip' + (state.mode === m.id ? ' active' : ''), m.name);
+      b.type = 'button';
+      b.setAttribute('data-mode', m.id);
+      b.addEventListener('click', function () { setMode(m.id); });
+      modeChips.appendChild(b);
+    });
+    clear(diffChips);
+    DIFFS.forEach(function (d) {
+      var b = el('button', 'chip' + (state.diff === d.id ? ' active' : ''), d.name);
+      b.type = 'button';
+      b.setAttribute('data-diff', d.id);
+      b.addEventListener('click', function () { setDiff(d.id); });
+      diffChips.appendChild(b);
+    });
+  }
+
+  function setGame(id) {
+    if (state.game === id) return;
+    state.game = id;
+    var ms = modesOf(id);
+    state.mode = ms.length ? ms[0].id : 'classic';
+    buildChips();
+    load();
+  }
+  function setMode(id) {
+    if (state.mode === id) return;
+    state.mode = id;
+    buildChips();
+    load();
+  }
+  function setDiff(id) {
+    if (state.diff === id) return;
+    state.diff = id;
+    buildChips();
+    load();
+  }
+
+  // ---------- 渲染 ----------
+  function renderHead() {
+    var g = gameOf(state.game);
+    boardTitle.textContent = g.icon + ' ' + g.name + ' · ' + modeName(state.game, state.mode) + ' · ' + diffName(state.diff);
+    playBtn.href = g.href;
+    playBtn.textContent = '去挑战 ›';
+    if (state.mode === 'endless') {
+      legend.innerHTML = '<span><b>无尽模式</b>按存活秒数排名，秒数相同看分数</span><span>显示前 50 名（最多 100 名）</span>';
+    } else {
+      legend.innerHTML = '<span><b>排序规则</b>分数高者在前，分数相同看存活秒数</span><span>显示前 50 名（最多 100 名）</span>';
+    }
+    thead.innerHTML =
+      '<div class="c-rank">排名</div>' +
+      '<div class="c-name">玩家</div>' +
+      '<div class="c-score">分数</div>' +
+      '<div class="c-wave">波次</div>' +
+      '<div class="c-kills">击杀</div>' +
+      '<div class="c-survived">存活</div>' +
+      '<div class="c-time">更新时间</div>';
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function fmtSurvived(sec) {
+    var s = Math.max(0, parseInt(sec, 10) || 0);
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + '分' + (r < 10 ? '0' : '') + r + '秒';
+  }
+  function rankMark(rank) {
+    if (rank === 1) return '🥇';
+    if (rank === 2) return '🥈';
+    if (rank === 3) return '🥉';
+    return String(rank);
+  }
+
+  function showLoading() {
+    clear(boardBody);
+    var d = el('div', 'state');
+    d.appendChild(el('div', 'spinner'));
+    d.appendChild(el('div', '', '正在加载榜单…'));
+    boardBody.appendChild(d);
+  }
+  function showEmpty() {
+    clear(boardBody);
+    var d = el('div', 'state');
+    d.appendChild(el('span', 'big', '🛰️'));
+    d.appendChild(el('div', '', '这个组合还没有人上榜'));
+    d.appendChild(el('div', 'sub', '去玩一局并登录，你的成绩就会出现在这里'));
+    boardBody.appendChild(d);
+  }
+  function showError(message) {
+    clear(boardBody);
+    var d = el('div', 'state error');
+    d.appendChild(el('span', 'big', '⚠️'));
+    d.appendChild(el('div', '', message || '排行榜加载失败'));
+    var btn = el('button', 'btn-link gold retry', '重新加载');
+    btn.type = 'button';
+    btn.addEventListener('click', function () { load(); });
+    d.appendChild(btn);
+    boardBody.appendChild(d);
+  }
+  function showOffline() {
+    clear(boardBody);
+    var d = el('div', 'state');
+    d.appendChild(el('span', 'big', '📴'));
+    d.appendChild(el('div', '', '尚未启用云端存档，暂时无法查询排行榜'));
+    d.appendChild(el('div', 'sub', '在 config.js 配置 Supabase 后即可使用'));
+    boardBody.appendChild(d);
+  }
+
+  function renderRows(rows) {
+    clear(boardBody);
+    if (!rows.length) { showEmpty(); return; }
+    rows.forEach(function (r) {
+      var rank = Number(r.rank_no) || 0;
+      var isMe = !!r.is_me;
+      var row = el('div', 'trow' + (rank >= 1 && rank <= 3 ? ' top' + rank : '') + (isMe ? ' is-me' : ''));
+      row.setAttribute('role', 'row');
+
+      var cRank = el('div', 'c-rank');
+      cRank.appendChild(el('span', '', rankMark(rank)));
+      if (rank >= 1 && rank <= 3) cRank.appendChild(el('span', '', '#' + rank));
+      row.appendChild(cRank);
+
+      var cName = el('div', 'c-name');
+      var nm = el('span', 'nm', String(r.display_name || '玩家'));
+      nm.title = String(r.display_name || '玩家');
+      cName.appendChild(nm);
+      if (isMe) cName.appendChild(el('span', 'me-tag', '我'));
+      row.appendChild(cName);
+
+      row.appendChild(el('div', 'c-score', Number(r.score || 0).toLocaleString('zh-CN')));
+      row.appendChild(el('div', 'c-wave', String(Number(r.wave || 0))));
+      row.appendChild(el('div', 'c-kills', String(Number(r.kills || 0))));
+      var surv = el('div', 'c-survived', fmtSurvived(r.survived_seconds));
+      row.appendChild(surv);
+      row.appendChild(el('div', 'c-time', fmtTime(r.updated_at)));
+      boardBody.appendChild(row);
+    });
+  }
+
+  // ---------- 加载 ----------
+  async function load() {
+    renderHead();
+    if (!window.SUPABASE_ENABLED || !Auth.isReady()) { showOffline(); return; }
+    if (!READY_GAMES[state.game]) {
+      clear(boardBody);
+      var d = el('div', 'state');
+      d.appendChild(el('span', 'big', '🚧'));
+      d.appendChild(el('div', '', '该游戏的云端成绩上报尚未接入'));
+      d.appendChild(el('div', 'sub', '其他游戏已可正常查看排行榜'));
+      boardBody.appendChild(d);
+      boardSub.textContent = '';
+      return;
+    }
+    var seq = ++reqSeq;
+    showLoading();
+    boardSub.textContent = '';
+    var res = await Auth.getLeaderboard({
+      game: state.game, mode: state.mode, difficulty: state.diff, limit: 50
+    });
+    if (seq !== reqSeq) return; // 已有更新的请求，丢弃旧结果
+    if (res.error) {
+      var m = String(res.error.message || '');
+      if (/failed to fetch|network|timeout|abort/i.test(m)) {
+        showError('网络异常，无法连接排行榜服务，请检查网络后重试');
+      } else if (/does not exist|schema|function/i.test(m)) {
+        showError('排行榜功能尚未初始化（数据库迁移未执行），请联系站点管理员');
+      } else {
+        showError('加载失败：' + (m || '未知错误'));
+      }
+      boardSub.textContent = '';
+      return;
+    }
+    var rows = res.data || [];
+    boardSub.innerHTML = '';
+    boardSub.appendChild(document.createTextNode('共 '));
+    var b = el('b', '', String(rows.length));
+    boardSub.appendChild(b);
+    boardSub.appendChild(document.createTextNode(' 条记录'));
+    renderRows(rows);
+  }
+
+  // ---------- 顶部登录态 ----------
+  function renderWho(user) {
+    clear(whoBox);
+    if (!window.SUPABASE_ENABLED || !Auth.isReady()) { whoBox.style.display = 'none'; return; }
+    whoBox.style.display = 'inline-flex';
+    if (user) {
+      var avatar = Auth.getAvatarUrl(user);
+      if (avatar) {
+        var img = document.createElement('img');
+        img.src = avatar; img.alt = ''; img.referrerPolicy = 'no-referrer';
+        whoBox.appendChild(img);
+      }
+      whoBox.appendChild(el('span', '', Auth.getDisplayName(user)));
+      whoBox.title = Auth.getDisplayName(user);
+    } else {
+      whoBox.appendChild(el('span', '', '👤 未登录（仅查看）'));
+      whoBox.title = '登录后可高亮显示自己的排名';
+    }
+  }
+
+  buildChips();
+  renderHead();
+  renderWho(null);
+  if (window.SUPABASE_ENABLED && Auth.isReady()) {
+    Auth.getUser().then(function (u) { renderWho(u); load(); });
+    Auth.onAuthStateChange(function (u) { renderWho(u); load(); });
+  } else {
+    load();
+  }
+})();
+</script>
+</body>
+</html>

@@ -30,18 +30,25 @@ create policy "profiles_update" on public.profiles
   for update using (auth.uid() = id) with check (auth.uid() = id);
 
 -- ---------- 2. 游戏记录表 ----------
-create table if not exists public.game_records (
-  id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null references public.profiles (id) on delete cascade,
-  game_key    text not null,
-  score       integer not null default 0,
-  level       integer not null default 0,
-  payload     jsonb,
-  created_at  timestamptz not null default now(),
-  unique (user_id, game_key)
+-- 列名与 auth.js 的 saveRecord/getRecords 严格一致：
+--   game / mode / difficulty / score / wave / kills / survived_seconds / updated_at
+-- 旧表（若已按旧版 schema 建过）先 drop 再重建，避免列冲突
+drop table if exists public.game_records cascade;
+create table public.game_records (
+  id                uuid primary key default gen_random_uuid(),
+  user_id           uuid not null references public.profiles (id) on delete cascade,
+  game              text not null,
+  mode              text not null,
+  difficulty        text not null default 'normal',
+  score             integer not null default 0,
+  wave              integer not null default 0,
+  kills             integer not null default 0,
+  survived_seconds  integer not null default 0,
+  updated_at        timestamptz not null default now(),
+  unique (user_id, game, mode, difficulty)
 );
 
-create index if not exists idx_game_records_user on public.game_records (user_id, game_key);
+create index if not exists idx_game_records_user on public.game_records (user_id, game, mode, difficulty);
 
 alter table public.game_records enable row level security;
 

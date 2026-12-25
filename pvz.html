@@ -3,124 +3,179 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>植物大战僵尸 · HTML 完整重制版</title>
+<title>植物大战僵尸 · 原版重制</title>
 <style>
+/* ============================================================
+   原版 PvZ 风格 UI —— 顶部种子栏 + 草坪 + 房子 + 割草机 + 旗帜
+   ============================================================ */
 * { margin:0; padding:0; box-sizing:border-box; user-select:none; -webkit-user-select:none; }
-html,body { width:100%; height:100%; overflow:hidden; background:#0a120a; font-family:"Segoe UI",system-ui,sans-serif; }
+html,body { width:100%; height:100%; overflow:hidden; background:#0a120a; font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; }
 #wrap { position:relative; width:100vw; height:100vh; display:flex; flex-direction:column; align-items:center; }
-/* ===== 顶部种子卡栏 (DOM) ===== */
+
+/* ===== 顶部种子栏 (原版样式：木色横条 + 阳光计数 + 种子槽 + 铲子) ===== */
 #seedbar {
-  width:100%; height:96px; flex-shrink:0;
-  background:linear-gradient(#3d2b12,#2a1d0c);
-  border-bottom:4px solid #1c1305;
-  display:flex; align-items:center; gap:10px; padding:0 14px;
+  width:100%; height:104px; flex-shrink:0;
+  background:
+    linear-gradient(180deg, #5a3d1e 0%, #4a3018 60%, #3a2510 100%);
+  border-bottom:4px solid #2a1a08;
+  display:flex; align-items:center; gap:10px; padding:8px 12px;
   position:relative; z-index:5;
+  box-shadow:0 3px 12px rgba(0,0,0,.5);
 }
+/* 阳光计数器（原版：黄色太阳 + 数字，左上角） */
 #sunbox {
-  min-width:110px; height:78px; border-radius:14px;
-  background:radial-gradient(circle at 50% 30%, #ffe27a, #d99a1e);
-  border:3px solid #8a5a00; display:flex; flex-direction:column;
-  align-items:center; justify-content:center; color:#4a2c00;
-  font-weight:800; font-size:26px; box-shadow:0 4px 14px rgba(0,0,0,.4);
-}
-#sunbox small { font-size:11px; font-weight:600; letter-spacing:1px; }
-#cards { display:flex; gap:8px; }
-.card {
-  width:64px; height:82px; border-radius:10px; position:relative;
-  background:linear-gradient(#efe6c8,#cdb98f); border:2px solid #6b5426;
+  min-width:120px; height:84px; border-radius:12px;
+  background:radial-gradient(circle at 50% 35%, #fff3b0, #f5c518 70%, #d99a1e);
+  border:3px solid #8a5a00;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
-  cursor:pointer; transition:transform .12s; overflow:hidden;
-  flex-shrink:0;
+  color:#4a2c00; font-weight:800;
+  box-shadow:inset 0 2px 6px rgba(255,255,255,.5), 0 3px 8px rgba(0,0,0,.4);
+  position:relative;
 }
-.card:hover { transform:translateY(-4px); }
-.card .em { font-size:30px; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
-.card .cost { position:absolute; bottom:2px; left:0; right:0; font-size:13px; font-weight:800; color:#1d4d12; text-shadow:0 1px 0 #fff8; }
-.card .cd { position:absolute; inset:0; background:rgba(10,10,10,.55); display:none; }
+#sunbox .sunicon { font-size:22px; line-height:1; filter:drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+#sunbox .num { font-size:30px; line-height:1.05; text-shadow:0 1px 0 rgba(255,255,255,.4); }
+#sunbox small { position:absolute; bottom:3px; font-size:10px; font-weight:700; letter-spacing:1px; color:#6a4a00; }
+/* 种子槽（原版：高卡片，植物图 + 底部价格 + 冷却遮罩 + 锁） */
+#cards { display:flex; gap:7px; flex:1; overflow-x:auto; padding:2px 0; }
+#cards::-webkit-scrollbar { height:0; }
+.card {
+  width:72px; height:88px; border-radius:8px; position:relative; flex-shrink:0;
+  background:linear-gradient(180deg, #f5ecc8 0%, #d9c58a 55%, #b89f68 100%);
+  border:2px solid #5a4420;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  cursor:pointer; transition:transform .1s, box-shadow .1s; overflow:hidden;
+  box-shadow:0 3px 0 #3a2a10, inset 0 1px 0 rgba(255,255,255,.5);
+}
+.card:hover { transform:translateY(-3px); box-shadow:0 6px 10px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.5); }
+.card .em { font-size:34px; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); width:56px; height:56px; display:flex; align-items:center; justify-content:center; }
+.card .em img { width:56px; height:56px; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+.card .cost {
+  position:absolute; bottom:2px; left:0; right:0;
+  font-size:13px; font-weight:800; color:#1d4d12; text-shadow:0 1px 0 #fff8;
+}
+.card .cd { position:absolute; inset:0; background:rgba(20,20,20,.62); display:none; backdrop-filter:blur(1px); }
 .card.cooling .cd { display:block; }
-.card.cooling { filter:grayscale(.8) brightness(.75); }
-.card.noafford { filter:grayscale(.6) brightness(.6); cursor:not-allowed; }
+.card.cooling { filter:grayscale(.85) brightness(.7); }
+.card.noafford { filter:grayscale(.7) brightness(.62); cursor:not-allowed; }
+.card.noafford .cost { color:#7a2a2a; }
 .card.locked { filter:grayscale(1) brightness(.5); cursor:not-allowed; }
-.card.sel { outline:4px solid #ffd83d; outline-offset:-2px; box-shadow:0 0 18px #ffd83d; }
-.card .lock { position:absolute; inset:0; display:none; align-items:center; justify-content:center; font-size:22px; background:rgba(0,0,0,.35); }
+.card.sel { outline:4px solid #ffd83d; outline-offset:-3px; box-shadow:0 0 20px #ffd83d, 0 3px 0 #3a2a10; }
+.card .lock { position:absolute; inset:0; display:none; align-items:center; justify-content:center; font-size:26px; background:rgba(0,0,0,.35); }
 .card.locked .lock { display:flex; }
+/* 铲子（原版：右侧独立木槽） */
 #shovel {
-  width:58px; height:82px; border-radius:10px; background:linear-gradient(#d8d2c0,#9a927c);
+  width:62px; height:88px; border-radius:8px; flex-shrink:0;
+  background:linear-gradient(180deg,#e8e0c8,#c8bda0);
   border:2px solid #5a5240; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  cursor:pointer; font-size:30px; flex-shrink:0; transition:transform .12s;
+  cursor:pointer; font-size:32px; transition:transform .1s; box-shadow:0 3px 0 #3a3020, inset 0 1px 0 rgba(255,255,255,.5);
+  position:relative;
 }
-#shovel:hover { transform:translateY(-4px); }
-#shovel.on { outline:4px solid #ff5d3d; }
+#shovel:hover { transform:translateY(-3px); }
+#shovel.on { outline:4px solid #ff5d3d; box-shadow:0 0 16px #ff5d3d; }
+#shovel small { font-size:10px; font-weight:700; color:#4a4030; }
+/* 右侧控制按钮（快进/暂停） */
+#ctrls { display:flex; flex-direction:column; gap:6px; }
+.ffbtn {
+  padding:6px 12px; border-radius:8px; border:2px solid #3a3020;
+  background:linear-gradient(#5a4a30,#3a3020); color:#ffd83d; font-weight:700; font-size:13px; cursor:pointer;
+  box-shadow:0 2px 0 #1a1508;
+}
+.ffbtn:hover { filter:brightness(1.15); }
+.ffbtn.on { background:#ffd83d; color:#2a2010; }
+
 /* ===== 画布 ===== */
 #cvs { flex:1; width:100%; }
-/* ===== 进度条 ===== */
-#pbar { position:absolute; right:12px; bottom:10px; width:270px; height:22px;
-  background:rgba(0,0,0,.55); border:2px solid #555; border-radius:12px; overflow:hidden; z-index:4; display:none; }
-#pfill { height:100%; width:0%; background:linear-gradient(90deg,#7ec850,#ffd83d); }
-#plabel { position:absolute; right:12px; bottom:36px; width:270px; text-align:center; color:#fff;
-  font-size:13px; text-shadow:0 1px 3px #000; z-index:4; display:none; }
+
+/* ===== 进度条 (原版：右下角带旗帜) ===== */
+#pbar {
+  position:absolute; right:16px; bottom:14px; width:280px; height:24px;
+  background:linear-gradient(180deg,#3a2a10,#2a1a08);
+  border:2px solid #1a1005; border-radius:12px; overflow:hidden; z-index:4; display:none;
+  box-shadow:0 2px 8px rgba(0,0,0,.5);
+}
+#pfill { height:100%; width:0%; background:linear-gradient(90deg,#7ec850,#ffd83d); transition:width .3s; }
+#plabel {
+  position:absolute; right:16px; bottom:44px; width:280px; text-align:center; color:#fff;
+  font-size:13px; text-shadow:0 1px 3px #000; z-index:4; display:none; font-weight:700;
+}
+/* 旗帜（大波提示） */
+#flag {
+  position:absolute; right:16px; bottom:14px; width:280px; height:24px; z-index:5;
+  display:none; align-items:center; justify-content:center; pointer-events:none;
+}
+
 /* ===== 覆盖层 (菜单/胜负/暂停) ===== */
 .overlay {
-  position:absolute; inset:96px 0 0 0; z-index:20;
-  background:rgba(5,10,5,.78); backdrop-filter:blur(3px);
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+  position:absolute; inset:104px 0 0 0; z-index:20;
+  background:rgba(8,14,6,.82); backdrop-filter:blur(3px);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px;
   color:#fff; text-align:center;
 }
-.overlay h1 { font-size:52px; letter-spacing:6px; color:#8be04a; text-shadow:0 4px 0 #2a5010, 0 8px 24px rgba(0,0,0,.8); }
+.overlay h1 {
+  font-size:56px; letter-spacing:8px; color:#8be04a;
+  text-shadow:0 4px 0 #2a5010, 0 8px 24px rgba(0,0,0,.8); font-weight:900;
+}
+.overlay .sub { color:#ffd83d; font-size:15px; letter-spacing:3px; font-weight:700; }
 .overlay h2 { font-size:30px; color:#ffd83d; }
-.btnrow { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+.btnrow { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
 .bigbtn {
-  padding:14px 34px; border-radius:40px; border:3px solid #2a5010;
-  background:linear-gradient(#9be060,#4d9c22); color:#0d2a00; font-size:20px; font-weight:800;
-  cursor:pointer; transition:.15s; box-shadow:0 6px 0 #1c3a08;
+  padding:15px 36px; border-radius:40px; border:3px solid #2a5010;
+  background:linear-gradient(#9be060,#4d9c22); color:#0d2a00; font-size:21px; font-weight:800;
+  cursor:pointer; transition:.15s; box-shadow:0 6px 0 #1c3a08; letter-spacing:1px;
 }
 .bigbtn:hover { transform:translateY(-2px); box-shadow:0 8px 0 #1c3a08; filter:brightness(1.08); }
 .bigbtn:active { transform:translateY(2px); box-shadow:0 2px 0 #1c3a08; }
-.bigbtn.alt { background:linear-gradient(#666,#333); color:#ddd; border-color:#111; box-shadow:0 6px 0 #000; }
+.bigbtn.alt { background:linear-gradient(#7a7a7a,#444); color:#eee; border-color:#111; box-shadow:0 6px 0 #000; }
 .bigbtn.danger { background:linear-gradient(#e06060,#a02020); color:#fff; border-color:#400; box-shadow:0 6px 0 #400; }
-.lvgrid { display:grid; grid-template-columns:repeat(4,96px); gap:12px; }
+.lvgrid { display:grid; grid-template-columns:repeat(4,104px); gap:12px; }
 .lvbtn {
-  width:96px; height:96px; border-radius:16px; border:3px solid #3a6a1a;
+  width:104px; height:104px; border-radius:14px; border:3px solid #3a6a1a;
   background:linear-gradient(#2a4d12,#16280a); color:#cfe8b0; cursor:pointer;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
   font-size:13px; font-weight:700; transition:.15s; position:relative;
 }
-.lvbtn .n { font-size:26px; }
+.lvbtn .n { font-size:28px; color:#ffd83d; }
 .lvbtn:hover { transform:scale(1.06); border-color:#8be04a; }
 .lvbtn.lock { filter:grayscale(1) brightness(.5); cursor:not-allowed; }
 .lvbtn.done::after { content:"★"; position:absolute; top:4px; right:8px; color:#ffd83d; font-size:16px; }
 .lvbtn.roof { border-color:#4a5a7a; background:linear-gradient(#2a3550,#12182a); }
-.hint { color:rgba(255,255,255,.55); font-size:14px; max-width:560px; line-height:1.7; }
-#pauseTip { position:absolute; top:104px; left:0; right:0; text-align:center; color:#ffd83d;
-  font-size:16px; font-weight:700; z-index:6; display:none; text-shadow:0 2px 4px #000; }
-#fastFwd { position:absolute; right:14px; top:104px; z-index:6; display:none; }
-.ffbtn {
-  margin-top:6px; padding:8px 14px; border-radius:10px; border:2px solid #555;
-  background:rgba(20,20,20,.8); color:#ffd83d; font-weight:700; font-size:15px; cursor:pointer;
-}
-.ffbtn.on { background:#ffd83d; color:#222; border-color:#a80; }
-#toast { position:absolute; top:110px; left:50%; transform:translateX(-50%); z-index:30;
-  background:rgba(0,0,0,.75); color:#fff; padding:10px 22px; border-radius:20px;
-  font-size:15px; display:none; border:1px solid #555; }
+.hint { color:rgba(255,255,255,.6); font-size:14px; max-width:580px; line-height:1.8; }
+#pauseTip { position:absolute; top:112px; left:0; right:0; text-align:center; color:#ffd83d;
+  font-size:18px; font-weight:800; z-index:6; display:none; text-shadow:0 2px 4px #000; letter-spacing:2px; }
+#toast { position:absolute; top:118px; left:50%; transform:translateX(-50%); z-index:30;
+  background:rgba(0,0,0,.8); color:#fff; padding:10px 24px; border-radius:22px;
+  font-size:15px; display:none; border:2px solid #555; font-weight:700; }
 .hidden { display:none !important; }
 </style>
 </head>
 <body>
 <div id="wrap">
-  <div id="seedbar">
-    <div id="sunbox"><span id="sunNum">50</span><small>SUN</small></div>
+  <!-- 顶部种子栏 -->
+  <div id="seedbar" style="display:none">
+    <div id="sunbox">
+      <div class="sunicon">☀️</div>
+      <div class="num" id="sunNum">50</div>
+      <small>SUN</small>
+    </div>
     <div id="cards"></div>
-    <div id="shovel" title="铲子">🪓</div>
-    <div style="flex:1"></div>
-    <button class="ffbtn" id="ffToggle" title="快进">⏩ 快进</button>
-    <button class="ffbtn" id="pauseBtn" title="暂停">⏸</button>
+    <div id="shovel" title="铲子"><span>⛏</span><small>铲</small></div>
+    <div id="ctrls">
+      <button class="ffbtn" id="ffToggle" title="快进">⏩</button>
+      <button class="ffbtn" id="pauseBtn" title="暂停">⏸</button>
+    </div>
   </div>
+
+  <!-- 草坪画布 -->
   <canvas id="cvs"></canvas>
+
+  <!-- 进度条 + 旗帜 -->
   <div id="plabel"></div>
   <div id="pbar"><div id="pfill"></div></div>
 
+  <!-- 主菜单 -->
   <div class="overlay" id="menuOv">
     <h1>植物大战僵尸</h1>
-    <div style="color:#ffd83d;font-size:16px;letter-spacing:2px">HTML 完整重制版 · 草坪战役</div>
+    <div class="sub">PLANTS vs ZOMBIES · 原版重制</div>
     <div class="btnrow">
       <button class="bigbtn" id="btnPlay">开始游戏</button>
       <button class="bigbtn alt" id="btnHelp">玩法说明</button>
@@ -128,11 +183,12 @@ html,body { width:100%; height:100%; overflow:hidden; background:#0a120a; font-f
     <div class="lvgrid hidden" id="lvGrid"></div>
     <div class="hint" id="helpText" style="display:none">
       点选种子卡（或按 1-9、0）→ 点草坪种植；收集天上掉落的阳光和向日葵产的阳光；<br>
-      僵尸来袭时用🪓铲除植物；每行最后一辆割草机是保命底牌；⏩可快进，ESC 暂停。<br>
-      火炬树桩点燃豌豆造成双倍伤害；樱桃炸弹/土豆雷引爆一片；小喷菇…不，是杨桃除外——本版本含 10 种植物、11 种僵尸。
+      僵尸来袭时用 ⛏ 铲除植物；每行最后一辆割草机是保命底牌；⏩ 可快进，ESC 暂停。<br>
+      火炬树桩点燃豌豆造成双倍伤害；樱桃炸弹/土豆雷引爆一片；本版本含 10 种植物、11 种僵尸、8 个草坪关卡。
     </div>
   </div>
 
+  <!-- 结算 -->
   <div class="overlay hidden" id="endOv">
     <h1 id="endTitle">胜利！</h1>
     <h2 id="endSub"></h2>
@@ -143,27 +199,31 @@ html,body { width:100%; height:100%; overflow:hidden; background:#0a120a; font-f
       <button class="bigbtn alt" id="btnHome">回主菜单</button>
     </div>
   </div>
+
+  <div id="pauseTip"></div>
+  <div id="toast"></div>
 </div>
 
 <script>
 "use strict";
 /* ============================================================
-   PvZ HTML 完整重制版 —— 单文件、无外部依赖、canvas 渲染
+   PvZ 原版重制 —— 单文件、无外部依赖、canvas 渲染
    10 种植物 / 11 种僵尸 / 8 个草坪关卡 / 割草机 / 铲子 / 快进
    ============================================================ */
 
-// ---------- 常量 ----------
+// ---------- 常量（与原版比例接近：1400x780 内部分辨率） ----------
 const PL = { cols:9, rows:5 };
-const G = { gx:200, gy:46, cw:106, ch:112 };      // 草坪网格
-const HOUSE_X = 150;                               // 房子右缘
-const LANE_BOTTOM = G.gy + PL.rows*G.ch;            // 664
+const W = 1400, H = 780;
+const G = { gx:200, gy:46, cw:106, ch:112 };      // 草坪网格（房子占左 200px）
+const HOUSE_X = 150;                               // 房子右缘（割草机起点）
+const LANE_BOTTOM = G.gy + PL.rows*G.ch;           // 664
 
-// ---------- 植物数据 ----------
+// ---------- 植物数据（原版图片素材：assets/ 下真图 + emoji 兜底） ----------
 const PLANTS = {
-  sunflower : { name:"向日葵",  em:"🌻", cost:50,  cd:5,  hp:300,  type:"sun",  sunEvery:20, sunFirst:8, desc:"每20秒产25阳光" },
-  pea       : { name:"豌豆射手",em:"🌱", cost:100, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, desc:"每1.5秒发射豌豆" },
+  sunflower : { name:"向日葵",  em:"🌻", img:"assets/sunflower.png", cost:50,  cd:5,  hp:300,  type:"sun",  sunEvery:20, sunFirst:8, desc:"每20秒产25阳光" },
+  pea       : { name:"豌豆射手",em:"🌱", img:"assets/peashooter.png", cost:100, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, desc:"每1.5秒发射豌豆" },
   snow      : { name:"寒冰射手",em:"❄️", cost:175, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, slow:true, desc:"豌豆使僵尸减速3秒" },
-  repeater  : { name:"双发射手",em:"🌿", cost:200, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, shots:2, desc:"一次发射两颗豌豆" },
+  repeater  : { name:"双发射手",em:"🌿", img:"assets/Gatling_Pea_Fixed.png", cost:200, cd:5,  hp:300,  type:"shoot", shootEvery:1.5, dmg:20, shots:2, desc:"一次发射两颗豌豆" },
   torch     : { name:"火炬树桩",em:"🔥", cost:150, cd:30, hp:300,  type:"torch", desc:"点燃经过的普通豌豆，伤害翻倍" },
   walnut    : { name:"坚果墙",  em:"🌰", cost:50,  cd:30, hp:4000, type:"wall", desc:"高血量屏障" },
   cherry    : { name:"樱桃炸弹",em:"🍒", cost:150, cd:30, hp:300,  type:"boom", fuse:1.8, range:1, dmg:900, desc:"1.8秒后爆炸，摧毁3x3内僵尸" },
@@ -188,10 +248,9 @@ const ZOMBIES = {
   snowman    : { name:"雪人僵尸", em:"⛄",    hp:350,  speed:5,   dmg:30, split:true,  weight:3 },
 };
 
-// ---------- 关卡（数据驱动生成） ----------
+// ---------- 关卡 ----------
 function makeWaves(cfg){
-  // cfg: { waves, pool:[type...], per:[..每波数量..], bigEvery, garg?, snow? }
-  const events = []; let t = 14; // 首波前 14 秒
+  const events = []; let t = 14;
   for (let w=1; w<=cfg.waves; w++){
     const isBig = (w % (cfg.bigEvery||4)) === 0 || w === cfg.waves;
     const n = (cfg.per ? cfg.per[Math.min(w-1,cfg.per.length-1)] : 3) * (isBig?2.2:1);
@@ -205,7 +264,6 @@ function makeWaves(cfg){
     }
     t += 6;
   }
-  // 巨人穿插
   if (cfg.garg){
     const nG = cfg.waves>=6 ? 2 : 1;
     for (let i=0;i<nG;i++){
@@ -234,19 +292,34 @@ const LEVELS = [
 ];
 const UNLOCK_MAX = PLANT_ORDER;
 
+// ---------- 原版图片素材 ----------
+// 从 PvZ clone 仓库下载的植物贴图；加载失败自动回退 emoji
+const IMG = {};
+function loadImg(src, key){
+  const im = new Image();
+  im.onload = ()=>{ IMG[key] = im; };
+  im.onerror = ()=>{ IMG[key] = null; };   // 加载失败 → 渲染时走 emoji 兜底
+  im.src = src;
+}
+// 有 img 的植物
+["sunflower","pea","snow","repeater","torch","walnut","cherry","potato","chomper","scarypea"].forEach(k=>{
+  const d = PLANTS[k];
+  if (d.img) loadImg(d.img, k);
+});
+
 // ---------- 状态 ----------
-let state = "menu";            // menu | playing | paused | won | lost
+let state = "menu";
 let level = LEVELS[0];
 let sun = 50;
-let cards = {};                // key -> {cdLeft, baseCd}
-let plants = [];               // 全部种植物
-let grid = {};                 // "r,c" -> plant
+let cards = {};
+let plants = [];
+let grid = {};
 let zombies = [];
 let peas = [];
 let sunDrops = [];
 let particles = [];
 let mowers = [];
-let events = [];               // 生成事件
+let events = [];
 let evIdx = 0;
 let gameTime = 0;
 let fastFwd = false;
@@ -264,17 +337,18 @@ const cvs = document.getElementById("cvs");
 const ctx = cvs.getContext("2d");
 const $ = id => document.getElementById(id);
 
+const view = { scale:1, ox:0, oy:0 };
 function sizeCanvas(){
   const bar = $("seedbar");
-  const w = window.innerWidth, h = window.innerHeight - bar.offsetHeight;
+  const barH = bar.style.display!=="none" ? bar.offsetHeight : 0;
+  const w = window.innerWidth, h = window.innerHeight - barH;
   cvs.width = w * devicePixelRatio;
   cvs.height = h * devicePixelRatio;
   cvs.style.height = h + "px";
-  view.scale = Math.min(w / 1400, h / 780);
-  view.ox = (w - 1400*view.scale)/2;
-  view.oy = (h - 780*view.scale)/2 + 4;
+  view.scale = Math.min(w / W, h / H);
+  view.ox = (w - W*view.scale)/2;
+  view.oy = (h - H*view.scale)/2 + 2;
 }
-const view = { scale:1, ox:0, oy:0 };
 window.addEventListener("resize", sizeCanvas);
 
 function buildCards(){
@@ -285,7 +359,10 @@ function buildCards(){
     const p = PLANTS[k];
     const el = document.createElement("div");
     el.className = "card" + (unlock.includes(k)?"":" locked");
-    el.innerHTML = '<div class="em">'+p.em+'</div><div class="cost">'+p.cost+'</div>'+
+    const iconHtml = p.img
+      ? '<div class="em"><img src="'+p.img+'" alt="'+p.name+'" onerror="this.remove()"></div>'
+      : '<div class="em">'+p.em+'</div>';
+    el.innerHTML = iconHtml + '<div class="cost">'+p.cost+'</div>'+
       '<div class="lock">🔒</div><div class="cd"></div>';
     el.title = p.name + " " + p.cost + "阳光 · " + p.desc;
     el.addEventListener("click", ()=>selectCard(k));
@@ -323,6 +400,7 @@ function startLevel(L){
   $("plabel").textContent = L.name + " · 准备迎战！";
   $("pfill").style.width="0%";
   $("menuOv").classList.add("hidden"); $("endOv").classList.add("hidden");
+  $("pauseTip").style.display="none";
   state = "playing";
   sizeCanvas();
 }
@@ -339,12 +417,13 @@ function showEnd(win){
   $("seedbar").style.display = "none";
   $("pbar").style.display="none"; $("plabel").style.display="none";
   $("endOv").classList.remove("hidden");
-  $("endTitle").textContent = win ? "🏆 胜利！"+level.name : "💀 脑子被吃了！";
+  $("endTitle").textContent = win ? "🏆 胜利！" : "💀 脑子被吃了！";
   $("endTitle").style.color = win ? "#8be04a" : "#ff5d5d";
   const next = LEVELS.find(l=>l.id===level.id+1);
   $("endSub").textContent = win ? (next ? "下一关：" + next.name : "全部草坪通关！") : "僵尸冲进了房子…";
-  $("endStats").innerHTML = "消灭僵尸 <b>"+kills+"</b> · 剩余阳光 <b>"+sun+"</b> · 用时 <b>"+Math.floor(gameTime)+"s</b>";
+  $("endStats").innerHTML = "关卡 <b>"+level.name+"</b> · 消灭僵尸 <b>"+kills+"</b> · 剩余阳光 <b>"+sun+"</b> · 用时 <b>"+Math.floor(gameTime)+"s</b>";
 }
+
 // ---------- 更新逻辑 ----------
 function update(dt){
   gameTime += dt;
@@ -418,7 +497,7 @@ function update(dt){
 
   for (const pea of peas){
     pea.x += pea.vx*dt;
-    if (pea.x > 1360){ pea.dead=true; continue; }
+    if (pea.x > W-40){ pea.dead=true; continue; }
     for (const p of plants){
       if (p.hp>0 && p.key==="torch" && Math.abs(rowY(p.r)+G.ch*0.42 - pea.y) < 26 && Math.abs(colX(p.c)+G.cw/2 - pea.x) < 26 && !pea.hot){
         pea.hot = true; pea.dmg *= 2;
@@ -454,26 +533,36 @@ function update(dt){
       z.digTunnel = ((z.digT % 8) < 3);
       sp *= z.digTunnel ? 1.4 : 0.5;
     }
-    z.x -= sp*dt;
 
-    z.chewT = (z.chewT||0)+dt;
+    // 先判定面前是否有可吃的植物：有就停下啃，不再前进
+    let eating = false;
     if (!z.digTunnel){
       const c = cellOfX(z.x);
-      const key = z.row+","+c;
-      const p = grid[key];
-      if (p && p.hp>0){
+      const p = grid[z.row+","+c];
+      const px = colX(c) + G.cw/2;          // 植物中心
+      const reached = z.x <= px + 26;        // 僵尸走到植物跟前才开吃
+      if (p && p.hp>0 && reached){
         if (p.key==="potato" && p.armed){
+          // 踩到已激活的土豆雷：爆炸，僵尸不停留
           boomCell(z.row, c, PLANTS.potato.dmg);
           p.hp = 0;
           z.hp -= 60; z.flash = 0.2;
-        } else if (z.chewT >= 0.55){
-          z.chewT = 0; p.hp -= z.dmg; z.chewing = 0.25;
+        } else {
+          eating = true;
+          z.chewT = (z.chewT||0)+dt;
+          if (z.chewT >= 0.55){
+            z.chewT = 0; p.hp -= z.dmg; z.chewing = 0.25;
+          }
+          if (z.giant){
+            z.biteT = (z.biteT||0)+dt;
+            if (z.biteT>=6){ z.biteT=0; p.hp=0; addParticle(colX(c)+G.cw/2, rowY(z.row)+G.ch/2,"💥"); }
+          }
         }
-        if (z.giant){
-          z.biteT = (z.biteT||0)+dt;
-          if (z.biteT>=6){ z.biteT=0; p.hp=0; addParticle(colX(c)+G.cw/2, rowY(z.row)+G.ch/2,"💥"); }
-        }
-      } else z.chewT = Math.min(z.chewT, 0.55);
+      }
+    }
+    if (!eating){
+      z.x -= sp*dt;
+      z.chewT = Math.min(z.chewT||0, 0.55);
     }
 
     if (z.hp<=0 && !z.dead){
@@ -493,7 +582,7 @@ function update(dt){
     if (m.used && !m.gone){
       m.x += 340*dt;
       for (const z of zombies) if (!z.dead && z.row===m.row && z.x < m.x+34){ z.hp=0; addParticle(z.x+30,rowY(m.row)+G.ch/2,"💀"); }
-      if (m.x > 1360) m.gone = true;
+      if (m.x > W-40) m.gone = true;
     }
   }
 
@@ -523,11 +612,11 @@ function explode(r,c,dmg,range){
 function spawnZombie(type, row, atX){
   const d = ZOMBIES[type];
   zombies.push({
-    type, row, em:d.em, hp:d.hp, maxhp:d.hp, speed:d.speed,
+    type, row, em:d.em, hp:d.hp, maxhp:d.hp, speed:d.speed, dmg:d.dmg,
     big:!!d.big, small:!!d.small, giant:!!d.giant, leaper:!!d.leaper,
     paper:!!d.paper, door:!!d.door, digger:!!d.digger, split:!!d.split,
     cone:!!d.cone, bucket:!!d.bucket,
-    x: atX!==undefined ? atX : 1330,
+    x: atX!==undefined ? atX : W-70,
     chewT:0, flash:0, slow:0, fear:0, dead:false,
     paperGone:false, digT:Math.random()*8, digTunnel:false,
   });
@@ -552,7 +641,7 @@ function endGame(win, reason){
   if (win) checkWin(); else { state="lost"; showEnd(false); }
 }
 
-// ---------- 渲染 ----------
+// ---------- 渲染（原版风格：天空→草坪→房子→割草机） ----------
 function draw(){
   const dpr = devicePixelRatio;
   ctx.setTransform(1,0,0,1,0,0);
@@ -561,57 +650,80 @@ function draw(){
   ctx.translate(view.ox, view.oy);
   ctx.scale(view.scale, view.scale);
 
-  const bg = ctx.createLinearGradient(0,0,0,780);
-  bg.addColorStop(0,"#7ec8e3"); bg.addColorStop(0.42,"#a8dc8a"); bg.addColorStop(1,"#5a8a3a");
-  ctx.fillStyle = bg; ctx.fillRect(0,0,1400,780);
-  ctx.fillStyle = "#8a5a30"; ctx.fillRect(0, 60, HOUSE_X-60, LANE_BOTTOM-40);
-  ctx.fillStyle = "#6a4226"; ctx.fillRect(0, 60, HOUSE_X-60, 18);
-  ctx.fillStyle = "#ffdf9a";
-  for (let r=0;r<PL.rows;r++) ctx.fillRect(46, rowY(r)+30, 44, 44);
-  ctx.font = "34px serif"; ctx.fillText("🏠", 40, 130);
+  /* === 背景：天空渐变（原版白天草坪关卡） === */
+  const sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#8fd0e8"); sky.addColorStop(0.35,"#c8e8d8"); sky.addColorStop(0.5,"#8fc85a"); sky.addColorStop(1,"#4a7a2a");
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
 
+  /* === 房子（左侧原版郊区房屋） === */
+  drawHouse();
+
+  /* === 草坪格子（原版深绿/浅绿相间 + 行线） === */
   for (let r=0;r<PL.rows;r++) for (let c=0;c<PL.cols;c++){
-    ctx.fillStyle = (r+c)%2 ? "#7cb850" : "#8fca62";
+    // 原版草坪是横向条纹：偶数行浅绿、奇数行深绿
+    ctx.fillStyle = r%2===0 ? "#8fca62" : "#7cb850";
     ctx.fillRect(colX(c), rowY(r), G.cw, G.ch);
+    // 格子缝隙（细线）
+    ctx.fillStyle = "rgba(0,0,0,0.06)";
+    ctx.fillRect(colX(c)+G.cw-2, rowY(r), 2, G.ch);
   }
-  ctx.strokeStyle = "rgba(0,0,0,0.08)";
+  // 行分割线（原版有清晰的行线）
+  ctx.strokeStyle = "rgba(40,60,20,0.25)";
+  ctx.lineWidth = 2;
   for (let r=0;r<=PL.rows;r++){ ctx.beginPath(); ctx.moveTo(G.gx,rowY(r)); ctx.lineTo(G.gx+PL.cols*G.cw,rowY(r)); ctx.stroke(); }
 
+  /* === 种植提示 === */
   if (selectedCard && hovCell && state==="playing"){
     const ok = !grid[hovCell.r+","+hovCell.c];
-    ctx.fillStyle = ok? "rgba(255,216,61,.35)" : "rgba(255,60,60,.3)";
+    ctx.fillStyle = ok? "rgba(255,216,61,.4)" : "rgba(255,60,60,.4)";
     ctx.fillRect(colX(hovCell.c), rowY(hovCell.r), G.cw, G.ch);
+    // 提示植物轮廓
+    ctx.font = "48px serif"; ctx.textAlign="center";
+    ctx.globalAlpha = .6;
+    ctx.fillText(PLANTS[selectedCard].em, colX(hovCell.c)+G.cw/2, rowY(hovCell.r)+G.ch/2+16);
+    ctx.globalAlpha = 1;
   }
 
-  for (const m of mowers) if (!m.gone){
-    ctx.font = "40px serif";
-    ctx.save(); ctx.translate(m.x, rowY(m.row)+G.ch*0.45); ctx.fillText("🚜", -20, 18); ctx.restore();
-  }
+  /* === 割草机（原版红色小推车） === */
+  for (const m of mowers) if (!m.gone) drawMower(m);
 
+  /* === 种植物（有真图用图，否则 emoji） === */
   for (const p of plants){
     const d = PLANTS[p.key];
     const x = colX(p.c)+G.cw/2, y = rowY(p.r)+G.ch/2;
     ctx.save();
-    if (p.key==="potato"){
-      if (p.armed){ ctx.font="40px serif"; ctx.fillText("💣", x-20, y+14); }
-      else { ctx.font="36px serif"; ctx.globalAlpha=.85; ctx.fillText("🥔", x-18, y+14); ctx.globalAlpha=1; }
+    ctx.textAlign = "center";
+    const rec = p.recoil? -4:0;
+    const im = IMG[p.key];
+    if (im){
+      // 原版贴图：按格子自适应尺寸
+      const sz = G.cw*0.92;
+      const iw = im.naturalWidth, ih = im.naturalHeight;
+      const s = Math.min(sz/iw, sz/ih);
+      const dw = iw*s, dh = ih*s;
+      const recY = (p.recoil? -4:0);
+      ctx.drawImage(im, x-dw/2, y-dh/2+8+recY, dw, dh);
+    } else if (p.key==="potato"){
+      if (p.armed){ ctx.font="40px serif"; ctx.fillText("💣", x, y+14); }
+      else { ctx.font="36px serif"; ctx.globalAlpha=.85; ctx.fillText("🥔", x, y+14); ctx.globalAlpha=1; }
     }
     else if (p.key==="cherry"){
-      ctx.font="44px serif"; const wob = Math.sin((p.pulse||0)*10)*3; ctx.fillText("🍒", x-22, y+18+wob);
+      ctx.font="44px serif"; const wob = Math.sin((p.pulse||0)*10)*3; ctx.fillText("🍒", x, y+18+wob);
     }
     else {
-      const rec = p.recoil? -4:0;
       ctx.font = "44px serif";
-      ctx.fillText(d.em, x-22, y+16+rec);
+      ctx.fillText(d.em, x, y+16+rec);
     }
     ctx.restore();
+    // 血条
     if (p.hp < d.hp){
       const w = 70;
-      ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(x-w/2, rowY(p.r)+6, w, 7);
-      ctx.fillStyle="#7be04a"; ctx.fillRect(x-w/2, rowY(p.r)+6, w*Math.max(0,p.hp/d.hp), 7);
+      ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(x-w/2, rowY(p.r)+8, w, 7);
+      ctx.fillStyle="#7be04a"; ctx.fillRect(x-w/2, rowY(p.r)+8, w*Math.max(0,p.hp/d.hp), 7);
     }
   }
 
+  /* === 僵尸 === */
   for (const z of zombies){
     const y = rowY(z.row);
     ctx.save();
@@ -633,29 +745,39 @@ function draw(){
     if (z.fear>0){ ctx.font="18px serif"; ctx.fillText("😨", -24, -20); }
     ctx.restore();
     if (z.hp < z.maxhp && !z.dead){
-      const w = z.big?90:56, yy = y+2;
+      const w = z.big?90:56, yy = y+4;
       ctx.fillStyle="rgba(0,0,0,.55)"; ctx.fillRect(z.x-w/2, yy, w, 6);
       ctx.fillStyle="#e04848"; ctx.fillRect(z.x-w/2, yy, w*Math.max(0,z.hp/z.maxhp), 6);
     }
   }
 
+  /* === 豌豆 === */
   for (const p of peas){
     ctx.beginPath();
     ctx.fillStyle = p.hot ? "#ff7b2d" : p.snow ? "#9ad7f5" : "#6fd84a";
     ctx.arc(p.x, p.y, p.hot?9:7, 0, 7);
     ctx.fill();
-    ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth=2; ctx.stroke();
     if (p.hot){ ctx.beginPath(); ctx.fillStyle="#ffd23d"; ctx.arc(p.x+6,p.y-4,4,0,7); ctx.fill(); }
   }
 
+  /* === 阳光（原版：黄色圆盘 + 光晕） === */
   for (const s of sunDrops){
     if (s.dead) continue;
     const pulse = 1 + Math.sin((s.wob||0)*4)*0.08;
     ctx.save(); ctx.translate(s.x, s.y); ctx.scale(pulse,pulse);
-    ctx.font = "34px serif"; ctx.textAlign="center"; ctx.fillText("☀️", 0, 12);
+    // 光晕
+    const glow = ctx.createRadialGradient(0,0,4,0,0,30);
+    glow.addColorStop(0,"rgba(255,240,150,.9)"); glow.addColorStop(1,"rgba(255,200,50,0)");
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0,0,30,0,7); ctx.fill();
+    // 核心
+    ctx.fillStyle="#ffd83d"; ctx.beginPath(); ctx.arc(0,0,16,0,7); ctx.fill();
+    ctx.strokeStyle="#c89010"; ctx.lineWidth=2; ctx.stroke();
+    ctx.font="20px serif"; ctx.textAlign="center"; ctx.fillText("☀️",0,7);
     ctx.restore();
   }
 
+  /* === 粒子 === */
   for (const pt of particles){
     ctx.save(); ctx.globalAlpha = 1-pt.t/0.9;
     ctx.font="26px serif"; ctx.textAlign="center";
@@ -664,6 +786,62 @@ function draw(){
   }
 
   ctx.textAlign="left";
+}
+
+/* 房子：原版郊区房屋（两层 + 屋顶 + 窗户 + 门） */
+function drawHouse(){
+  const hx = 0, hy = 70, hw = HOUSE_X-60, hh = LANE_BOTTOM-60;
+  // 墙体
+  ctx.fillStyle = "#c8a878"; ctx.fillRect(hx, hy, hw, hh);
+  // 屋顶（三角）
+  ctx.fillStyle = "#8a4a2a";
+  ctx.beginPath();
+  ctx.moveTo(hx-10, hy); ctx.lineTo(hx+hw/2, hy-58); ctx.lineTo(hx+hw+10, hy);
+  ctx.closePath(); ctx.fill();
+  // 屋顶边
+  ctx.strokeStyle="#5a2a10"; ctx.lineWidth=3; ctx.stroke();
+  // 窗户（原版：每行一个黄窗）
+  for (let r=0;r<PL.rows;r++){
+    const wy = rowY(r)+34;
+    // 窗框
+    ctx.fillStyle="#5a3a1a"; ctx.fillRect(40, wy, 52, 48);
+    // 窗玻璃
+    ctx.fillStyle="#ffe8a0"; ctx.fillRect(44, wy+4, 44, 40);
+    // 窗格
+    ctx.strokeStyle="#5a3a1a"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(66, wy+4); ctx.lineTo(66, wy+44); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(44, wy+24); ctx.lineTo(88, wy+24); ctx.stroke();
+  }
+  // 门
+  ctx.fillStyle="#6a4226"; ctx.fillRect(96, LANE_BOTTOM-90, 44, 78);
+  ctx.fillStyle="#ffd83d"; ctx.beginPath(); ctx.arc(132, LANE_BOTTOM-50, 3,0,7); ctx.fill();
+  // 屋檐阴影
+  ctx.fillStyle="rgba(0,0,0,0.12)"; ctx.fillRect(hx, hy+hh, hw, 8);
+}
+
+/* 割草机：原版红色小推车（车身 + 轮子） */
+function drawMower(m){
+  const y = rowY(m.row)+G.ch*0.42;
+  ctx.save();
+  ctx.translate(m.x, y);
+  // 阴影
+  ctx.fillStyle="rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0,26,26,7,0,0,7); ctx.fill();
+  // 车身（红色）
+  ctx.fillStyle="#d0392a";
+  ctx.beginPath(); ctx.roundRect(-24,-10,48,26,5); ctx.fill();
+  // 引擎盖
+  ctx.fillStyle="#a02818"; ctx.fillRect(-24,-16,48,8);
+  // 手柄
+  ctx.strokeStyle="#3a3020"; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.moveTo(20,-14); ctx.lineTo(30,-28); ctx.stroke();
+  // 轮子
+  ctx.fillStyle="#2a2a2a";
+  ctx.beginPath(); ctx.arc(-14,18,8,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(14,18,8,0,7); ctx.fill();
+  ctx.fillStyle="#888";
+  ctx.beginPath(); ctx.arc(-14,18,3,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(14,18,3,0,7); ctx.fill();
+  ctx.restore();
 }
 
 // ---------- 主循环 ----------
@@ -683,6 +861,9 @@ function frame(now){
     el.classList.toggle("noafford", sun < PLANTS[k].cost);
   }
   $("sunNum").textContent = sun;
+  // 暂停提示
+  $("pauseTip").style.display = state==="paused" ? "block" : "none";
+  if (state==="paused") $("pauseTip").textContent = "已暂停 · 按 ESC 继续";
 }
 requestAnimationFrame(frame);
 
@@ -752,7 +933,7 @@ function buildLevelGrid(){
   const g = $("lvGrid"); g.innerHTML="";
   LEVELS.forEach(L=>{
     const b = document.createElement("div");
-    b.className = "lvbtn" + (L.id>levelUnlocked?" locked":"") + (doneLevels[L.id]?" done":"");
+    b.className = "lvbtn" + (L.id>levelUnlocked?" lock":"") + (doneLevels[L.id]?" done":"") + (L.id>=4?" roof":"");
     b.innerHTML = '<div class="n">'+L.id+'</div><div>'+L.name+'</div>';
     if (L.id<=levelUnlocked) b.addEventListener("click", ()=>startLevel(L));
     else b.title = "先通过前面的关卡";

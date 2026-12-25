@@ -191,11 +191,22 @@ footer .hint { color: rgba(232,224,240,0.3); }
   font-size: 13px; z-index: 5;
 }
 .auth-user {
+  display: inline-flex; align-items: center; gap: 7px;
   color: rgba(232,224,240,0.6);
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.08);
   padding: 5px 14px; border-radius: 30px;
   max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.auth-avatar {
+  width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+  object-fit: cover; background: rgba(0,212,255,0.15);
+  border: 1px solid rgba(0,212,255,0.35);
+}
+.auth-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-badge {
+  font-size: 10px; padding: 1px 6px; border-radius: 8px; flex-shrink: 0;
+  color: #9be7ff; background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.25);
 }
 .auth-btn {
   padding: 5px 16px; border-radius: 30px;
@@ -203,7 +214,34 @@ footer .hint { color: rgba(232,224,240,0.3); }
   background: rgba(0,212,255,0.08);
   color: #00d4ff; font-size: 13px; text-decoration: none;
   cursor: pointer; transition: 0.2s; font-family: inherit;
+  white-space: nowrap;
 }
+.auth-btn.gold {
+  border-color: rgba(249,215,140,0.35);
+  background: rgba(249,215,140,0.08);
+  color: #f9d78c;
+}
+.auth-btn.gold:hover { background: rgba(249,215,140,0.18); border-color: #f9d78c; }
+
+/* 首页排行榜入口横幅 */
+.board-entry {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  margin: 0 0 26px; padding: 14px 20px;
+  border-radius: 16px; text-decoration: none;
+  background: linear-gradient(90deg, rgba(249,215,140,0.10), rgba(0,212,255,0.06));
+  border: 1px solid rgba(249,215,140,0.22);
+  transition: 0.2s;
+}
+.board-entry:hover {
+  border-color: rgba(249,215,140,0.55);
+  box-shadow: 0 8px 30px rgba(249,215,140,0.12);
+  transform: translateY(-1px);
+}
+.board-entry .be-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.board-entry .be-icon { font-size: 26px; flex-shrink: 0; }
+.board-entry .be-title { font-size: 15px; font-weight: 700; color: #f9d78c; letter-spacing: 1px; }
+.board-entry .be-desc { font-size: 12px; color: rgba(232,224,240,0.5); margin-top: 2px; }
+.board-entry .be-go { font-size: 13px; color: #f9d78c; white-space: nowrap; flex-shrink: 0; }
 .auth-btn:hover { background: rgba(0,212,255,0.18); border-color: #00d4ff; }
 .auth-btn.ghost {
   border-color: rgba(255,255,255,0.12);
@@ -231,13 +269,17 @@ footer .hint { color: rgba(232,224,240,0.3); }
   /* 窄屏下登录态缩小，避免与标题挤在一起 */
   .auth-bar { top: 10px; right: 10px; gap: 6px; font-size: 12px; }
   .auth-user { max-width: 110px; padding: 4px 10px; font-size: 11px; }
-  .auth-btn { padding: 4px 12px; font-size: 12px; }
+  .auth-avatar { width: 16px; height: 16px; }
+  .auth-badge { display: none; }
+  .auth-btn { padding: 4px 10px; font-size: 11px; }
+  .board-entry { padding: 12px 14px; margin-bottom: 18px; }
+  .board-entry .be-desc { display: none; }
 }
 </style>
 </head>
 <body>
 <div class="cover">
-  <!-- 登录态：由 auth.js 渲染（未登录显示"登录"，已登录显示邮箱 + 登出） -->
+  <!-- 登录态：由 auth.js 渲染（未登录显示"登录"，已登录显示头像 + 昵称 + 登出） -->
   <div class="auth-bar" id="authBar"></div>
 
   <header>
@@ -245,6 +287,18 @@ footer .hint { color: rgba(232,224,240,0.3); }
     <h1>✦ 游戏合集</h1>
     <p class="subtitle">选择一个游戏，即刻开始</p>
   </header>
+
+  <!-- 分数排行入口 -->
+  <a class="board-entry" href="leaderboard.html">
+    <span class="be-main">
+      <span class="be-icon">🏆</span>
+      <span>
+        <span class="be-title">分数排行榜</span>
+        <span class="be-desc" style="display:block">各游戏 · 各模式 · 各难度最高分，看看你排第几</span>
+      </span>
+    </span>
+    <span class="be-go">查看榜单 ›</span>
+  </a>
 
   <div class="game-grid">
     <!-- 星际守卫战 -->
@@ -359,25 +413,79 @@ footer .hint { color: rgba(232,224,240,0.3); }
   var hint = document.getElementById('syncHint');
   if (!bar) return;
 
+  // 清空节点
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+  // 登录态里的「排行榜」入口（始终显示）
+  function boardLink() {
+    var a = document.createElement('a');
+    a.className = 'auth-btn gold';
+    a.href = 'leaderboard.html';
+    a.textContent = '🏆 排行榜';
+    return a;
+  }
+
   function render(user) {
-    if (!window.SUPABASE_ENABLED) {
+    clear(bar);
+    if (!window.SUPABASE_ENABLED || !Auth.isReady()) {
       // 未配置：明确告知，避免误以为登录功能坏了
-      bar.innerHTML = '<span class="auth-user">未启用云存档</span>';
+      var off = document.createElement('span');
+      off.className = 'auth-user';
+      off.textContent = '未启用云存档';
+      bar.appendChild(off);
+      bar.appendChild(boardLink());
       if (hint) hint.textContent = '提示：在 config.js 填入 Supabase URL 与 anon key 后即可登录并同步成绩';
       return;
     }
     if (user) {
-      var name = (user.email || '玩家');
-      bar.innerHTML =
-        '<span class="auth-user" title="' + name + '">👤 ' + name + '</span>' +
-        '<button class="auth-btn ghost" id="btnLogout">登出</button>';
-      document.getElementById('btnLogout').addEventListener('click', async function () {
+      var name = Auth.getDisplayName(user);
+      var avatar = Auth.getAvatarUrl(user);
+      var wrap = document.createElement('span');
+      wrap.className = 'auth-user';
+      wrap.title = name;
+      if (avatar) {
+        var img = document.createElement('img');
+        img.className = 'auth-avatar';
+        img.alt = name + ' 的头像';
+        img.referrerPolicy = 'no-referrer';
+        img.src = avatar;
+        wrap.appendChild(img);
+      } else {
+        var ph = document.createElement('span');
+        ph.textContent = '👤';
+        wrap.appendChild(ph);
+      }
+      var nm = document.createElement('span');
+      nm.className = 'auth-name';
+      nm.textContent = name;
+      wrap.appendChild(nm);
+      if (Auth.isGithubUser(user)) {
+        var badge = document.createElement('span');
+        badge.className = 'auth-badge';
+        badge.textContent = 'GitHub';
+        wrap.appendChild(badge);
+      }
+      bar.appendChild(wrap);
+
+      var out = document.createElement('button');
+      out.className = 'auth-btn ghost';
+      out.id = 'btnLogout';
+      out.type = 'button';
+      out.textContent = '登出';
+      out.addEventListener('click', async function () {
         await Auth.signOut();
         location.reload();
       });
+      bar.appendChild(boardLink());
+      bar.appendChild(out);
       if (hint) hint.textContent = '已登录：成绩会自动同步到云端';
     } else {
-      bar.innerHTML = '<a class="auth-btn" href="login.html">登录 / 注册</a>';
+      var login = document.createElement('a');
+      login.className = 'auth-btn';
+      login.href = 'login.html';
+      login.textContent = '登录 / 注册';
+      bar.appendChild(boardLink());
+      bar.appendChild(login);
       if (hint) hint.textContent = '未登录：成绩仅保存在本机，登录后可在多设备间同步';
     }
   }

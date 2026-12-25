@@ -83,6 +83,31 @@ h1 {
 .back:hover { color: #00d4ff; }
 
 .hint { margin-top: 10px; font-size: 11px; color: rgba(224,230,240,0.3); text-align: center; }
+
+/* ===== GitHub 登录 ===== */
+.divider {
+  display: flex; align-items: center; gap: 12px;
+  margin: 18px 0 14px; color: rgba(224,230,240,0.32); font-size: 12px; letter-spacing: 1px;
+}
+.divider::before, .divider::after {
+  content: ""; flex: 1; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+}
+.gh-btn {
+  width: 100%; padding: 11px 14px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  border-radius: 30px; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 600;
+  color: #f0f3f8; background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.16);
+  transition: 0.2s; letter-spacing: 0.5px;
+}
+.gh-btn svg { width: 20px; height: 20px; fill: currentColor; flex-shrink: 0; }
+.gh-btn:hover:not(:disabled) {
+  background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.32);
+  transform: translateY(-1px); box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+}
+.gh-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+.gh-note { margin-top: 8px; font-size: 11.5px; line-height: 1.6; color: rgba(224,230,240,0.38); text-align: center; }
 </style>
 </head>
 <body>
@@ -112,6 +137,13 @@ h1 {
     <button type="submit" class="submit" id="submit">登录</button>
   </form>
 
+  <div class="divider">或</div>
+  <button type="button" class="gh-btn" id="ghLogin" aria-label="使用 GitHub 账号登录">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    <span id="ghLoginText">使用 GitHub 登录</span>
+  </button>
+  <p class="gh-note">GitHub 登录自动创建账号，无需另设密码；首次登录后会回到本页并进入首页</p>
+
   <div class="msg" id="msg"></div>
   <p class="hint" id="hint">未配置 Supabase 时仅能离线游玩</p>
   <a class="back" href="index.html">← 返回游戏列表</a>
@@ -130,6 +162,47 @@ h1 {
   var submit   = document.getElementById('submit');
   var msg      = document.getElementById('msg');
   var hint     = document.getElementById('hint');
+  var ghBtn    = document.getElementById('ghLogin');
+  var ghText   = document.getElementById('ghLoginText');
+  var ghBusy   = false;
+
+  // 把常见 Supabase / OAuth 错误翻译成能看懂的提示
+  function friendlyError(err) {
+    var code = (err && (err.code || err.error_code || err.status)) || '';
+    var text = String((err && (err.message || err.msg || err.error_description || err.error)) || '');
+    if (code === 429 || /rate limit|too many requests|over_email_send_rate_limit|over_request_rate_limit/i.test(text + ' ' + code)) {
+      return '请求过于频繁，请稍后再试';
+    }
+    if (/provider is not enabled|unsupported provider|validation failed/i.test(text)) {
+      return 'GitHub 登录暂未开通（服务端 OAuth 尚未配置），请先用邮箱登录';
+    }
+    if (/unable to exchange external code|bad_oauth_state|oauth/i.test(text + ' ' + code)) {
+      return 'GitHub 授权未完成：服务端的 OAuth App 凭据无效或尚未配置，请先使用邮箱登录';
+    }
+    if (/invalid_credentials|invalid login credentials/i.test(text)) {
+      return '邮箱或密码不正确';
+    }
+    return text || '登录失败，请稍后再试';
+  }
+
+  // OAuth 回调失败时 Supabase 会把错误放在 hash（#error=...）或 query（?error=...）里
+  function oauthErrorFromUrl() {
+    var sources = [];
+    try { sources.push(new URLSearchParams(location.hash.replace(/^#/, ''))); } catch (e) {}
+    try { sources.push(new URLSearchParams(location.search)); } catch (e) {}
+    for (var i = 0; i < sources.length; i++) {
+      var p = sources[i];
+      var err = p.get('error') || p.get('error_code');
+      if (err) {
+        return {
+          error: err,
+          error_code: p.get('error_code') || '',
+          error_description: p.get('error_description') || p.get('error') || ''
+        };
+      }
+    }
+    return null;
+  }
 
   function setMode(reg) {
     isReg = reg;
@@ -151,11 +224,43 @@ h1 {
   }
 
   // 未配置 Supabase 时给出明确提示，而不是让用户点了没反应
-  if (!window.SUPABASE_ENABLED) {
+  if (!window.SUPABASE_ENABLED || !Auth.isReady()) {
     show('尚未配置 Supabase（config.js 里填 URL 与 anon key）。目前仅可离线游玩，成绩保存在本机。', 'info');
     submit.disabled = true;
+    ghBtn.disabled = true;
   } else {
     hint.textContent = '密码由 Supabase 加密存储，本站无法读取你的明文密码';
+  }
+
+  // ---------- GitHub 登录 ----------
+  ghBtn.addEventListener('click', async function () {
+    if (ghBusy || !Auth.isReady()) return;
+    ghBusy = true;
+    ghBtn.disabled = true;
+    ghText.textContent = '正在跳转到 GitHub…';
+    show('正在前往 GitHub 授权页面…', 'info');
+    try {
+      var r = await Auth.signInWithGithub();
+      if (r && r.error) {
+        show(friendlyError(r.error), 'error');
+        ghBusy = false;
+        ghBtn.disabled = false;
+        ghText.textContent = '使用 GitHub 登录';
+      }
+      // 成功时浏览器会跳转到 GitHub，无需恢复按钮状态
+    } catch (err) {
+      show(friendlyError(err), 'error');
+      ghBusy = false;
+      ghBtn.disabled = false;
+      ghText.textContent = '使用 GitHub 登录';
+    }
+  });
+
+  // 先处理回调里的错误，避免 URL 里的错误被忽略后看起来像“点了没反应”
+  var oauthErr = oauthErrorFromUrl();
+  if (oauthErr) {
+    show(friendlyError(oauthErr), 'error');
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])(error|error_code|error_description|error_uri)=[^&]*/g, '$1').replace(/[?&]+$/, '')); } catch (e) {}
   }
 
   document.getElementById('form').addEventListener('submit', async function (e) {
@@ -197,8 +302,13 @@ h1 {
     submit.textContent = isReg ? '注册' : '登录';
   });
 
-  // 已登录则直接回首页
-  Auth.getUser().then(function (u) { if (u) location.href = 'index.html'; });
+  // 已登录则直接回首页（OAuth 回调后 supabase-js 会从 URL 自动建立会话）
+  Auth.getUser().then(function (u) {
+    if (u) {
+      show('登录成功，正在进入…', 'ok');
+      setTimeout(function () { location.href = 'index.html'; }, 500);
+    }
+  });
 })();
 </script>
 </body>
