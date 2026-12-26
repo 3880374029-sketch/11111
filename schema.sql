@@ -99,3 +99,29 @@ on conflict (id) do nothing;
 -- \dt public.profiles
 -- \dt public.game_records
 -- select count(*) from public.profiles;
+
+-- ============================================================
+--  古惑仔玩法进度（金币 / 小结巴兑换 / 角色选择）· 云存档
+--  survivor.html 通过 Supabase REST（/rest/v1/ghz_progress）读写，
+--  localStorage 作为离线兜底，联网后自动合并上云
+-- ============================================================
+create table if not exists public.ghz_progress (
+  player     text primary key,
+  coins      integer not null default 0,
+  has_ba     boolean not null default false,
+  char_id    text not null default 'ship',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.ghz_progress enable row level security;
+
+create policy "ghz_progress_select" on public.ghz_progress
+  for select using (true);
+
+create policy "ghz_progress_insert" on public.ghz_progress
+  for insert with check (true);
+
+create policy "ghz_progress_update" on public.ghz_progress
+  for update using (true);
+
+create index if not exists idx_ghz_progress_updated on public.ghz_progress (updated_at desc);
