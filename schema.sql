@@ -101,27 +101,37 @@ on conflict (id) do nothing;
 -- select count(*) from public.profiles;
 
 -- ============================================================
---  古惑仔玩法进度（金币 / 小结巴兑换 / 角色选择）· 云存档
---  survivor.html 通过 Supabase REST（/rest/v1/ghz_progress）读写，
---  localStorage 作为离线兜底，联网后自动合并上云
+--  古惑仔玩法进度（金币 / 小结巴兑换 / 角色）· 云存档（安全版）
+--  安全设计：
+--    · 主键绑定 auth.users，仅登录用户可写自己的存档
+--    · RLS 按 auth.uid() 行级隔离，改 localStorage / 盗用 anon key
+--      都无法读写他人存档
+--    · CHECK 约束钳制金币范围与角色白名单，脏数据落不了库
+--    · 未登录的游戏走 localStorage，不触库
 -- ============================================================
-create table if not exists public.ghz_progress (
-  player     text primary key,
-  coins      integer not null default 0,
+drop table if exists public.ghz_progress;
+
+create table public.ghz_progress (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  coins      integer not null default 0 check (coins >= 0 and coins <= 999999),
   has_ba     boolean not null default false,
-  char_id    text not null default 'ship',
+  char_id    text not null default 'zero'
+             check (char_id in ('zero','nine','trump','pro','chen','shan')),
   updated_at timestamptz not null default now()
 );
 
 alter table public.ghz_progress enable row level security;
 
-create policy "ghz_progress_select" on public.ghz_progress
-  for select using (true);
+create policy "ghz_progress_select_own" on public.ghz_progress
+  for select using (auth.uid() = user_id);
 
-create policy "ghz_progress_insert" on public.ghz_progress
-  for insert with check (true);
+create policy "ghz_progress_insert_own" on public.ghz_progress
+  for insert with check (auth.uid() = user_id);
 
-create policy "ghz_progress_update" on public.ghz_progress
-  for update using (true);
+create policy "ghz_progress_update_own" on public.ghz_progress
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+create policy "ghz_progress_delete_own" on public.ghz_progress
+  for delete using (auth.uid() = user_id);
 
 create index if not exists idx_ghz_progress_updated on public.ghz_progress (updated_at desc);

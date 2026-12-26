@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🪙 金币商店 · 星际幸存者</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-user-select:none; user-select:none; }
+body {
+  min-height:100vh; padding:24px 14px 40px;
+  background:#0f0b1a;
+  background-image:radial-gradient(ellipse at 20% 20%, #1a1128 0%, #0b0815 70%);
+  font-family:'Segoe UI', system-ui, -apple-system, sans-serif; color:#fff;
+  display:flex; justify-content:center;
+}
+.wrap { width:100%; max-width:760px; }
+h1 { font-size:26px; letter-spacing:2px; background:linear-gradient(135deg,#f9d78c,#f5b56b,#e8a06a);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; text-align:center; margin-bottom:6px; }
+.sub { text-align:center; color:rgba(255,220,190,0.4); font-size:13px; letter-spacing:2px; margin-bottom:18px; }
+.back { display:inline-block; margin-bottom:14px; padding:8px 18px; border-radius:24px; text-decoration:none;
+  color:#f9d78c; background:rgba(249,215,140,0.08); border:1px solid rgba(249,215,140,0.25); font-size:13px; }
+.back:hover { background:rgba(249,215,140,0.16); }
+.card { background:rgba(255,220,190,0.05); border:1px solid rgba(255,215,150,0.12); border-radius:20px;
+  padding:20px 22px; margin-bottom:16px; }
+.card h2 { font-size:15px; color:rgba(255,235,220,0.85); letter-spacing:2px; margin-bottom:12px; }
+.balance { display:flex; align-items:center; gap:14px; }
+.balance .coin-emoji { font-size:44px; }
+.balance .num { font-size:38px; font-weight:800; color:#ffd166; line-height:1.1; }
+.balance .label { font-size:12px; color:rgba(255,220,190,0.5); letter-spacing:1px; }
+.badge { margin-left:auto; font-size:11px; padding:5px 12px; border-radius:20px;
+  background:rgba(123,224,168,0.12); color:#7be0a8; border:1px solid rgba(123,224,168,0.3); }
+.badge.off { background:rgba(255,217,140,0.08); color:rgba(255,220,190,0.55); border-color:rgba(255,215,150,0.18); }
+.goods { display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+.goods img { width:120px; height:120px; border-radius:50%; object-fit:cover;
+  box-shadow:0 0 0 2px rgba(255,215,150,0.25), 0 10px 30px rgba(0,0,0,0.45); }
+.goods .info { flex:1; min-width:220px; }
+.goods .name { font-size:20px; font-weight:800; color:#f5e9d0; }
+.goods .desc { font-size:12.5px; color:rgba(255,220,190,0.55); line-height:1.7; margin:6px 0 12px; }
+.buy { background:linear-gradient(135deg,#ffd94d,#ff8a3d); color:#3a2a10; font-weight:800; font-size:15px;
+  border:none; border-radius:12px; padding:12px 28px; cursor:pointer; }
+.buy:active { transform:translateY(2px); }
+.buy.owned { background:rgba(123,224,168,0.15); color:#7be0a8; border:1px solid rgba(123,224,168,0.4); cursor:default; }
+.tip { margin-top:10px; font-size:12px; color:#ffd166; min-height:16px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+.ch { background:rgba(255,255,255,0.04); border:1px solid rgba(255,215,150,0.1); border-radius:14px; padding:10px; text-align:center; }
+.ch img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:12px; }
+.ch .n { font-size:13px; font-weight:700; color:#f5e9d0; margin:8px 0 3px; }
+.ch .d { font-size:10.5px; color:rgba(255,220,190,0.5); line-height:1.5; }
+.rules { font-size:12.5px; color:rgba(255,220,190,0.6); line-height:2; }
+.rules b { color:#ffd166; }
+#toast { position:fixed; left:50%; top:20px; transform:translateX(-50%); background:rgba(20,12,36,0.95);
+  border:1px solid #ff2e93; color:#ffd0ec; font-size:13px; font-weight:700; padding:10px 22px; border-radius:24px;
+  opacity:0; transition:opacity .25s; pointer-events:none; z-index:99; }
+#toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="survivor.html">← 返回游戏</a>
+  <h1>🪙 金币商店</h1>
+  <div class="sub">打怪赚金币 · 兑换伙伴 · 云存档随账号走</div>
+
+  <div class="card">
+    <div class="balance">
+      <div class="coin-emoji">🪙</div>
+      <div>
+        <div class="num" id="coins">0</div>
+        <div class="label">我的金币</div>
+      </div>
+      <div class="badge off" id="cloudBadge">离线模式 · 仅本机存档</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>💗 伙伴兑换</h2>
+    <div class="goods">
+      <img src="assets/chars/ba.jpg" alt="小结巴">
+      <div class="info">
+        <div class="name">小结巴</div>
+        <div class="desc">治疗伙伴。选陈浩南出战时自动上阵，战斗中随时回充护盾；<br>没有小结巴时山鸡会来助阵。</div>
+        <button class="buy" id="buyBtn">🪙 800 金币兑换</button>
+        <div class="tip" id="tip"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🔥 角色图鉴</h2>
+    <div class="grid" id="charGrid"></div>
+  </div>
+
+  <div class="card">
+    <h2>📜 金币获取规则</h2>
+    <div class="rules">
+      · 普通怪物 <b>+3</b> / 精英怪 <b>+7</b>（打怪自动掉落）<br>
+      · 乌鸦帮打手 <b>+5</b> · 坦克 <b>+9</b><br>
+      · BOSS 乌鸦 <b>+60</b>（每 5 波率众来袭）<br>
+      · 需选择 <b>陈浩南</b> 或 <b>山鸡</b> 出战才会掉落金币<br>
+      · 金币与小结巴兑换状态自动云存档（登录后生效）
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="ghz.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = function (id) { return document.getElementById(id); };
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+  function render() {
+    $('coins').textContent = GHZ.save.coins;
+    const btn = $('buyBtn');
+    if (GHZ.save.hasBa) {
+      btn.textContent = '✓ 小结巴已拥有';
+      btn.classList.add('owned');
+    } else {
+      btn.textContent = '🪙 ' + GHZ.PRICE + ' 金币兑换';
+      btn.classList.remove('owned');
+    }
+    const s = GHZ.session();
+    const badge = $('cloudBadge');
+    if (s) {
+      badge.textContent = '☁️ 云存档已开启';
+      badge.classList.remove('off');
+    } else {
+      badge.textContent = '离线模式 · 仅本机存档（登录后自动云同步）';
+      badge.classList.add('off');
+    }
+  }
+  GHZ.onChange(render);
+  $('buyBtn').addEventListener('click', function () {
+    const r = GHZ.buyBa();
+    if (r === 'ok') { toast('💗 小结巴已加入队伍！'); render(); }
+    else if (r === 'owned') { toast('小结巴已经在队伍里了'); }
+    else {
+      toast('还差 ' + (GHZ.PRICE - GHZ.save.coins) + ' 金币 — 去打怪赚金币吧！');
+      render();
+    }
+  });
+
+  const CHARS = [
+    { id: 'chen', name: '陈浩南', img: 'assets/chars/chen.jpg', desc: '铜锣湾话事人 · 打怪赚金币 · 可兑换小结巴' },
+    { id: 'shan', name: '山鸡', img: 'assets/chars/shan.jpg', desc: '热血打手 · 射速+25% 移速+15%' },
+    { id: 'ba', name: '小结巴', img: 'assets/chars/ba.jpg', desc: '治疗伙伴 · 兑换后自动上阵' },
+    { id: 'crow', name: '乌鸦', img: 'assets/chars/crow.jpg', desc: 'BOSS · 每 5 波率乌鸦帮来袭' },
+    { id: 'zero', name: '零式战斗机', img: 'assets/plane/zero.png', desc: '均衡型 · 射速快' },
+    { id: 'trump', name: '特朗普', img: 'assets/plane/trump.png', desc: '自动召唤飞机轰炸' }
+  ];
+  const grid = $('charGrid');
+  CHARS.forEach(function (c) {
+    const el = document.createElement('div');
+    el.className = 'ch';
+    el.innerHTML = '<img src="' + c.img + '" alt="' + c.name + '"><div class="n">' + c.name + '</div><div class="d">' + c.desc + '</div>';
+    grid.appendChild(el);
+  });
+
+  render();
+  GHZ.cloudLoad(render);
+})();
+</script>
+</body>
+</html>

@@ -590,6 +590,10 @@ canvas {
 .shop-name { font-size:13px; font-weight:700; color:#f5e9d0; }
 .shop-desc { font-size:10.5px; color:rgba(255,220,190,0.55); text-align:center; line-height:1.4; }
 .shop-num { font-size:22px; font-weight:800; color:#ffd166; }
+.shop-link-row { display:flex; align-items:center; justify-content:center; gap:18px; flex-wrap:wrap; }
+.shop-balance { font-size:17px; font-weight:800; color:#ffd166; background:rgba(255,209,102,0.08); padding:10px 22px; border-radius:14px; border:1px solid rgba(255,209,102,0.25); }
+.shop-link-btn { background:linear-gradient(135deg,#ffd94d,#ff8a3d); color:#3a2a10; font-weight:800; font-size:15px; text-decoration:none; padding:12px 30px; border-radius:14px; }
+.shop-link-btn:hover { filter:brightness(1.08); }
 .shop-buy { margin-top:4px; background:linear-gradient(135deg,#ffd94d,#ff8a3d); color:#3a2a10; font-weight:800; font-size:12px; border:none; border-radius:10px; padding:8px 16px; cursor:pointer; }
 .shop-buy:active { transform:translateY(2px); }
 .shop-owned-tag { margin-top:4px; color:#7be0a8; font-weight:700; font-size:12px; }
@@ -640,8 +644,11 @@ canvas {
     <div class="vehicle-grid" id="vehicleGrid"></div>
   </div>
   <div class="vehicle-row show" id="shopRow">
-    <div class="vr-title">🪙 金币商店 · 打怪赚金币 · 用金币兑换小结巴</div>
-    <div class="shop-grid" id="shopGrid"></div>
+    <div class="vr-title">🪙 金币 · 商店</div>
+    <div class="shop-link-row">
+      <span class="shop-balance">🪙 <b id="menuCoins">0</b> 金币</span>
+      <a class="shop-link-btn" href="shop.html">🛒 进入商店</a>
+    </div>
   </div>
   <div class="mode-grid" id="modeGrid"></div>
   <div class="vehicle-row" id="ammoRow">
@@ -743,6 +750,7 @@ canvas {
 <script src="config.js"></script>
 <script src="auth.js"></script>
 
+<script src="ghz.js"></script>
 <script>
 // ================================================================
 //  游戏逻辑 — 完整保留，仅 UI 样式焕新
@@ -921,7 +929,7 @@ const VEHICLES = [
  { id:'nine', name:'九号电摩', short:'九号电摩', img:'assets/plane/ninebot.png', desc:'火力型 · 伤害随升级提升并穿透，射速更快', kind:'gun', speed:4.4 },
  { id:'trump', name:'特朗普', short:'特朗普', img:'assets/plane/trump.png', desc:'不持枪 · 自动召唤飞机投弹轰炸敌人', kind:'summon', speed:4.2 },
  { id:'pro', name:'和平精英大手子', short:'大手子', img:'assets/plane/pro.png', desc:'手持没国大子弹 · 大口径、高伤害、穿透、慢射速', kind:'gun', speed:4.1 },
- { id:'chen', name:'陈浩南', short:'浩南', img:'assets/chars/chen.jpg', desc:'铜锣湾话事人 · 打怪赚金币 · 300 金币兑换小结巴 · 没有小结巴时山鸡助阵', kind:'gun', speed:4.6, ghz:true },
+ { id:'chen', name:'陈浩南', short:'浩南', img:'assets/chars/chen.jpg', desc:'铜锣湾话事人 · 打怪赚金币 · 商店兑换小结巴 · 没有小结巴时山鸡助阵', kind:'gun', speed:4.6, ghz:true },
  { id:'shan', name:'山鸡', short:'山鸡', img:'assets/chars/shan.jpg', desc:'热血打手 · 射速 +25% · 移速 +15% · 陈浩南助阵', kind:'gun', speed:5.2, ghz:true },
 ];
 let vehicleIndex = 0;
@@ -951,14 +959,13 @@ function planeWeaponInfo(){
 function planeMaxTier(){ return currentVehicle().kind==='summon' ? 1 : 2; }
 
 // ================================================================
-//  🔥 古惑仔玩法：陈浩南/山鸡可选 · 打怪赚金币 · 兑换小结巴
-//     · BOSS 乌鸦率众来袭 · 小结巴回盾 / 山鸡火力支援
+//  🔥 古惑仔玩法 —— 游戏胶水层
+//  （数据层：金币/存档/云同步见 ghz.js；商店页面见 shop.html）
 // ================================================================
-const GHZ_SAVE_KEY='ghz_survivor_save';
-const ghzSave=Object.assign({coins:0,hasBa:false,char:'ship'},(()=>{
-  try{ return JSON.parse(localStorage.getItem(GHZ_SAVE_KEY)||'{}'); }catch(e){ return {}; }
-})());
-function ghzPersist(){ try{ localStorage.setItem(GHZ_SAVE_KEY,JSON.stringify(ghzSave)); }catch(e){} if(typeof cloudSave==='function'){ clearTimeout(ghzPersist._t); ghzPersist._t=setTimeout(cloudSave,400); } }
+// ---------- 数据层薄封装 ----------
+const ghzSave = GHZ.save;
+function ghzPersist(){ GHZ.persist(); }
+function addGhzCoins(n){ GHZ.addCoins(n); updateGhzUI(); }
 
 const CHARACTERS_REF = null; // 古惑仔角色已并入 VEHICLES 统一选择
 function isGhzChar(){ const v=VEHICLES[vehicleIndex]; return !!(v && v.ghz); }
@@ -969,25 +976,42 @@ function restoreVehicleIndex(){
   vehicleIndex=idx>=0?idx:0;
 }
 
-function addGhzCoins(n){
-  ghzSave.coins=Math.max(0,ghzSave.coins+n);
-  ghzPersist();
-  updateGhzUI();
-  if(typeof renderShop==='function') renderShop();
-}
 function updateGhzUI(){
   const cd=document.getElementById('coinDisplay');
   const cb=document.getElementById('coinBox');
   if(cd) cd.textContent=ghzSave.coins;
   if(cb) cb.style.display='';
+  const mc=document.getElementById('menuCoins');
+  if(mc) mc.textContent=ghzSave.coins;
   const shop=document.getElementById('baShopBtn');
   if(shop){
     const show=ghzCharId()==='chen'&&gameState===STATE.PLAYING;
     shop.style.display=show?'':'none';
-    if(ghzSave.hasBa) shop.textContent='✓ 小结巴已上阵';
-    else shop.textContent='🪙 兑换小结巴 300';
+    if(ghzSave.hasBa) shop.textContent='\u2713 \u5c0f\u7ed3\u5df4\u5df2\u4e0a\u9635';
+    else shop.textContent='\ud83e\ude99 \u5151\u6362\u5c0f\u7ed3\u5df4 '+GHZ.PRICE;
   }
 }
+
+// ---------- \u5151\u6362\u5c0f\u7ed3\u5df4\uff08\u5b8c\u6574\u5546\u5e97\u89c1 shop.html\uff09 ----------
+function buyBa(){
+  const r=GHZ.buyBa();
+  if(r==='ok'){
+    spawnGhzBuddy();
+    updateGhzUI();
+    emitFloatingText(player.x,player.y-70,'\ud83d\udc97 \u5c0f\u7ed3\u5df4 \u52a0\u5165\u961f\u4f0d\uff01\u968f\u65f6\u7ed9\u4f60\u56de\u76fe','#ff9ff3',30);
+    showTaunt('\ud83d\udc97 \u5c0f\u7ed3\u5df4','wing',{force:true,life:150});
+    return true;
+  }
+  if(r==='short') emitFloatingText(W/2,H/2-30,'\u8fd8\u5dee '+(GHZ.PRICE-ghzSave.coins)+' \u91d1\u5e01\uff0c\u9009\u9648\u6d69\u5357\u53bb\u6253\u602a\uff01','#ffd166',26);
+  return false;
+}
+try{
+  const shopBtn=document.getElementById('baShopBtn');
+  if(shopBtn) shopBtn.addEventListener('click',()=>{ buyBa(); });
+}catch(e){}
+
+// ---------- \u4e91\u5b58\u6863\u56de\u8f7d\uff08\u767b\u5f55\u7528\u6237\uff0c\u89c1 ghz.js / schema.sql\uff09 ----------
+GHZ.cloudLoad(function(){ restoreVehicleIndex(); renderVehicles(); updateGhzUI(); });
 
 // ---------- 伙伴：小结巴回盾 / 山鸡·陈浩南自动开火 ----------
 let ghzBuddy=null;
@@ -1008,9 +1032,9 @@ function updateGhzBuddy(){
     ghzBuddy.healT++;
     if(ghzBuddy.healT>=420){
       ghzBuddy.healT=0;
-      if(player.shieldHP<player.maxShieldHP){ player.shieldHP++; emitFloatingText(player.x,player.y-56,'💗 小结巴：护盾 +1','#ff9ff3',22); }
-      else if(player.maxShieldHP<3){ player.maxShieldHP++; player.shieldHP=player.maxShieldHP; emitFloatingText(player.x,player.y-56,'💗 小结巴：护盾上限 +1','#ff9ff3',22); }
-      else { score+=15; emitFloatingText(player.x,player.y-56,'💗 小结巴：+15 分','#ff9ff3',20); }
+      if(player.shieldHP<player.maxShieldHP){ player.shieldHP++; emitFloatingText(player.x,player.y-56,'\ud83d\udc97 \u5c0f\u7ed3\u5df4\uff1a\u62a4\u76fe +1','#ff9ff3',22); }
+      else if(player.maxShieldHP<3){ player.maxShieldHP++; player.shieldHP=player.maxShieldHP; emitFloatingText(player.x,player.y-56,'\ud83d\udc97 \u5c0f\u7ed3\u5df4\uff1a\u62a4\u76fe\u4e0a\u9650 +1','#ff9ff3',22); }
+      else { score+=15; emitFloatingText(player.x,player.y-56,'\ud83d\udc97 \u5c0f\u7ed3\u5df4\uff1a+15 \u5206','#ff9ff3',20); }
       updateUI();
     }
   } else {
@@ -1023,7 +1047,7 @@ function updateGhzBuddy(){
       const tgt=best||(bossActive&&boss?boss:null);
       if(tgt){
         const dx=tgt.x-ghzBuddy.x, dy=tgt.y-ghzBuddy.y, len=Math.hypot(dx,dy)||1, sp=9;
-        bullets.push({x:ghzBuddy.x,y:ghzBuddy.y-14,w:5,h:13,speed:sp,vx:dx/len*sp,vy:-dy/len*sp,damage:player.damage*0.75});
+        bullets.push({x:ghzBuddy.x,y:ghzBuddy.y-14,w:5,h:13,speed:sp,vx:dx/len*sp,vy:-dy/len*sp,damage:player.damage*0.75,ghz:true});
         playShoot();
       }
     }
@@ -1038,11 +1062,11 @@ function spawnCrowBoss(){
   boss={ x:W/2,y:-size,w:size,h:size*1.08,speed:0.8+diff*0.16, hp:hpBase,maxHp:hpBase,color:'#7d3cff',
     shootTimer:0,shootInterval:Math.max(22,38-diff*3),moveTimer:0,targetX:W/2,
     score:280+Math.floor(diff*100), entered:false, phase:1, enrageThreshold:0.4,
-    kind:'crow', name:'乌鸦', minionTimer:150, burn:0, knockV:0 };
+    kind:'crow', name:'\u4e4c\u9e26', minionTimer:150, burn:0, knockV:0 };
   bossActive=true;
-  emitFloatingText(W/2,100,'🐦‍⬛ BOSS · 乌鸦 率众来袭!','#c44dff',34);
-  emitFloatingText(W/2,140,'他的手下正在逼近 · 干掉乌鸦拿 100 金币','#b088f9',18);
-  showTaunt('🐦‍⬛ 乌鸦','spawn',{force:true,life:170});
+  emitFloatingText(W/2,100,'\ud83d\udc26\u200d\u2b1b BOSS \u00b7 \u4e4c\u9e26 \u7387\u4f17\u6765\u88ad!','#c44dff',34);
+  emitFloatingText(W/2,140,'\u4ed6\u7684\u624b\u4e0b\u6b63\u5728\u903c\u8fd1 \u00b7 \u5e72\u6389\u4e4c\u9e26\u62ff '+GHZ.ECON.BOSS+' \u91d1\u5e01','#b088f9',18);
+  showTaunt('\ud83d\udc26\u200d\u2b1b \u4e4c\u9e26','spawn',{force:true,life:170});
   const thugs=Math.min(7,3+Math.floor(wave/5));
   for(let k=0;k<thugs;k++){
     setTimeout(()=>{ if(gameState===STATE.PLAYING) spawnGhzThug(); }, 400+k*280);
@@ -1062,8 +1086,7 @@ function spawnGhzThug(){
 function onVehiclePick(idx){
   vehicleIndex=idx;
   const v=VEHICLES[idx];
-  ghzSave.char=(v&&v.id)?v.id:'zero';
-  ghzPersist();
+  GHZ.setChar(v&&v.id?v.id:'zero');
   renderVehicles();
   if(typeof renderAmmos==='function') renderAmmos();
   ammoRow.classList.toggle('show', minModeIsPlane() && !isGhzChar());
@@ -1071,82 +1094,6 @@ function onVehiclePick(idx){
 }
 restoreVehicleIndex();
 updateGhzUI();
-
-// ---------- 金币商店（菜单 + 游戏内共用） ----------
-function renderShop(){
-  const g=document.getElementById('shopGrid'); if(!g) return;
-  g.innerHTML='';
-  const bal=document.createElement('div');
-  bal.className='shop-item';
-  bal.innerHTML='<div class="shop-emoji">🪙</div><div class="shop-name">我的金币</div><div class="shop-num">'+ghzSave.coins+'</div><div class="shop-desc">选陈浩南/山鸡进游戏，打怪就掉</div>';
-  g.appendChild(bal);
-  const item=document.createElement('div');
-  item.className='shop-item'+(ghzSave.hasBa?' owned':'');
-  item.innerHTML='<img src="assets/chars/ba.jpg" alt="小结巴"><div class="shop-name">小结巴</div><div class="shop-desc">治疗伙伴 · 战斗中随时回盾</div>'+
-    (ghzSave.hasBa?'<div class="shop-owned-tag">✓ 已拥有 · 伙伴上阵</div>':'<button class="shop-buy" id="buyBaBtn">🪙 300 金币兑换</button>');
-  g.appendChild(item);
-  const b=document.getElementById('buyBaBtn');
-  if(b) b.addEventListener('click',(e)=>{ e.stopPropagation(); buyBa(); });
-}
-function buyBa(){
-  if(ghzSave.hasBa) return true;
-  if(ghzSave.coins>=300){
-    addGhzCoins(-300);
-    ghzSave.hasBa=true; ghzPersist();
-    spawnGhzBuddy();
-    renderShop(); updateGhzUI();
-    emitFloatingText(player.x,player.y-70,'💗 小结巴 加入队伍！随时给你回盾','#ff9ff3',30);
-    showTaunt('💗 小结巴','wing',{force:true,life:150});
-    return true;
-  }
-  emitFloatingText(W/2,H/2-30,'还差 '+(300-ghzSave.coins)+' 金币，选陈浩南去打怪！','#ffd166',26);
-  renderShop();
-  return false;
-}
-renderShop();
-try{
-  const shopBtn=document.getElementById('baShopBtn');
-  if(shopBtn) shopBtn.addEventListener('click',()=>{ buyBa(); });
-}catch(e){}
-
-// ---------- 云存档（Supabase REST；失败自动降级 localStorage） ----------
-const CLOUD_URL=(typeof window!=='undefined'&&window.SUPABASE_URL)?window.SUPABASE_URL:'https://zkkqdeqylpkkjdajzsms.supabase.co';
-const CLOUD_KEY=(typeof window!=='undefined'&&window.SUPABASE_ANON_KEY)?window.SUPABASE_ANON_KEY:'sb_publishable_Ev7jUpBHaXoPCxeEzGcSpw_vk6Jfx42';
-function cloudPlayerId(){
-  try{
-    let id=localStorage.getItem('ghz_player_id');
-    if(!id){ id='p_'+Math.random().toString(36).slice(2,10); localStorage.setItem('ghz_player_id',id); }
-    return id;
-  }catch(e){ return 'p_local'; }
-}
-function cloudSave(){
-  try{
-    fetch(CLOUD_URL+'/rest/v1/ghz_progress',{
-      method:'POST',
-      headers:{ apikey:CLOUD_KEY, Authorization:'Bearer '+CLOUD_KEY, 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates' },
-      body:JSON.stringify({ player:cloudPlayerId(), coins:ghzSave.coins, has_ba:ghzSave.hasBa, char_id:ghzSave.char, updated_at:new Date().toISOString() })
-    }).catch(()=>{});
-  }catch(e){}
-}
-function cloudLoad(){
-  try{
-    fetch(CLOUD_URL+'/rest/v1/ghz_progress?player=eq.'+cloudPlayerId()+'&select=coins,has_ba,char_id',
-      { headers:{ apikey:CLOUD_KEY, Authorization:'Bearer '+CLOUD_KEY } })
-      .then(r=>r.ok?r.json():null)
-      .then(rows=>{
-        const row=rows&&rows[0];
-        if(row){
-          ghzSave.coins=Math.max(ghzSave.coins, row.coins|0);
-          ghzSave.hasBa=ghzSave.hasBa||!!row.has_ba;
-          if(row.char_id && VEHICLES.some(v=>v.id===row.char_id)) ghzSave.char=row.char_id;
-          ghzPersist();
-          restoreVehicleIndex();
-          renderVehicles(); renderShop(); updateGhzUI();
-        }
-      }).catch(()=>{});
-  }catch(e){}
-}
-cloudLoad();
 
 function planeMaxTier(){ return currentVehicle().kind==='summon' ? 1 : 2; }
 
@@ -1449,7 +1396,7 @@ function killEnemy(e){
   const bonus=Math.floor(comboCount/5); if(bonus>0) score+=bonus;
   // 古惑仔：打怪掉金币
   if(isGhzChar()){
-    const coinGain=8+(e.isElite?10:0)+(e.kind==='thug'?6:0)+(e.kind==='tank'?12:0);
+    const coinGain=GHZ.ECON.KILL+(e.isElite?GHZ.ECON.ELITE_BONUS:0)+(e.kind==='thug'?GHZ.ECON.THUG_BONUS:0)+(e.kind==='tank'?GHZ.ECON.TANK_BONUS:0);
     addGhzCoins(coinGain);
     emitFloatingText(e.x,e.y-34,'🪙 +'+coinGain,'#ffd94d',18);
   }
@@ -2752,7 +2699,7 @@ if(b.hp<=0){
   score+=b.score; addExp(b.score); kills+=5; comboCount+=5; if(comboCount>maxCombo) maxCombo=comboCount;
   emitFloatingText(b.x,b.y-30, wasPlane?`👑 蒋介石 被击败! +${b.score}`:(wasCrow?`🐦‍⬛ 乌鸦 被击败! +${b.score} · 🪙+100`:`👑 BOSS 击败! +${b.score}`),'#ffeaa7',wasPlane?34:36);
   if(wasPlane) showTaunt('🤖 蒋介石','bossDead',{force:true,life:200});
-  if(wasCrow){ addGhzCoins(100); showTaunt('🐦‍⬛ 乌鸦','bossDead',{force:true,life:200}); }
+  if(wasCrow){ addGhzCoins(GHZ.ECON.BOSS); showTaunt('🐦‍⬛ 乌鸦','bossDead',{force:true,life:200}); }
   playExplode(0.3);
   bossActive=false; boss=null; screenShake=15; updateUI(); updateExpBar();
   for(let i=0;i<4;i++) spawnPowerup(b.x+rand(-50,50), b.y+rand(-30,30),cfg);
